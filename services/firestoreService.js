@@ -9,7 +9,8 @@ import {
   orderBy, 
   getDocs,
   updateDoc,
-  serverTimestamp 
+  serverTimestamp,
+  onSnapshot
 } from 'firebase/firestore';
 import { firestore } from '../firebase';
 
@@ -332,6 +333,172 @@ export const getAllStudentMoods = async (days = 30) => {
   }
 };
 
+// Peer Support and Chat Functions
+export const becomeStudentCounselor = async (userId) => {
+  try {
+    await updateDoc(doc(firestore, 'users', userId), {
+      isStudentCounselor: true,
+      updatedAt: serverTimestamp(),
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating to student counselor:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getIsStudentCounselor = async (userId) => {
+  try {
+    const userDoc = await getDoc(doc(firestore, 'users', userId));
+    if (!userDoc.exists()) return { success: false, error: 'User not found' };
+    const data = userDoc.data();
+    return { success: true, data: !!data.isStudentCounselor };
+  } catch (error) {
+    console.error('Error checking student counselor flag:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getAvailableStudentCounselors = async (excludeUserId) => {
+  try {
+    const q = query(
+      collection(firestore, 'users'),
+      where('isStudentCounselor', '==', true)
+    );
+    const snapshot = await getDocs(q);
+    const counselors = [];
+    snapshot.forEach((d) => {
+      if (!excludeUserId || d.id !== excludeUserId) {
+        counselors.push({ id: d.id, ...d.data() });
+      }
+    });
+    return { success: true, data: counselors };
+  } catch (error) {
+    console.error('Error getting student counselors:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const createPeerChat = async (studentId) => {
+  try {
+    const available = await getAvailableStudentCounselors(studentId);
+    if (!available.success) return available;
+    if (available.data.length === 0) {
+      return { success: false, error: 'No student counselors available right now' };
+    }
+    const random = available.data[Math.floor(Math.random() * available.data.length)];
+    const chatRef = await addDoc(collection(firestore, 'chats'), {
+      type: 'peer',
+      studentId,
+      studentCounselorId: random.id,
+      anonymousPeer: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { success: true, id: chatRef.id };
+  } catch (error) {
+    console.error('Error creating peer chat:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const createCounselorChat = async (studentId) => {
+  try {
+    const counselors = await getCounselors();
+    if (!counselors.success || counselors.data.length === 0) {
+      return { success: false, error: 'No counselors available' };
+    }
+    const chosen = counselors.data[Math.floor(Math.random() * counselors.data.length)];
+    const chatRef = await addDoc(collection(firestore, 'chats'), {
+      type: 'counselor',
+      studentId,
+      counselorId: chosen.id || chosen.uid || null,
+      counselorEmail: chosen.email || null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { success: true, id: chatRef.id };
+  } catch (error) {
+    console.error('Error creating counselor chat:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getChat = async (chatId) => {
+  try {
+    const ref = await getDoc(doc(firestore, 'chats', chatId));
+    if (!ref.exists()) return { success: false, error: 'Chat not found' };
+    return { success: true, data: { id: ref.id, ...ref.data() } };
+  } catch (error) {
+    console.error('Error getting chat:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const sendChatMessage = async (chatId, senderId, text) => {
+  try {
+    if (!text || !text.trim()) return { success: false, error: 'Empty message' };
+    const messagesRef = collection(firestore, 'chats', chatId, 'messages');
+    await addDoc(messagesRef, {
+      senderId,
+      text: text.trim(),
+      createdAt: serverTimestamp(),
+    });
+    await updateDoc(doc(firestore, 'chats', chatId), {
+      updatedAt: serverTimestamp(),
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending message:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const subscribeToMessages = (chatId, callback) => {
+  const messagesRef = collection(firestore, 'chats', chatId, 'messages');
+  const q = query(messagesRef, orderBy('createdAt', 'asc'));
+  const unsubscribe = onSnapshot(q, (snapshot) => {
+    const messages = [];
+    snapshot.forEach((doc) => messages.push({ id: doc.id, ...doc.data() }));
+    callback(messages);
+  }, (error) => {
+    console.error('Error subscribing to messages:', error);
+  });
+  return unsubscribe;
+};
+
+export const createReport = async ({ chatId, reportedBy, studentId, message }) => {
+  try {
+    const ref = await addDoc(collection(firestore, 'reports'), {
+      chatId,
+      reportedBy,
+      studentId,
+      message: message?.trim() || '',
+      status: 'open',
+      createdAt: serverTimestamp(),
+    });
+    return { success: true, id: ref.id };
+  } catch (error) {
+    console.error('Error creating report:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getAllReports = async () => {
+  try {
+    const ref = collection(firestore, 'reports');
+    const snap = await getDocs(ref);
+    const reports = [];
+    snap.forEach((d) => reports.push({ id: d.id, ...d.data() }));
+    // Sort newest first (createdAt is serverTimestamp, may be null locally until resolved)
+    reports.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    return { success: true, data: reports };
+  } catch (error) {
+    console.error('Error getting reports:', error);
+    return { success: false, error: error.message };
+  }
+};
+
 export const getTodayMood = async (studentId) => {
   try {
     const today = new Date().toISOString().split('T')[0];
@@ -345,6 +512,249 @@ export const getTodayMood = async (studentId) => {
     }
   } catch (error) {
     console.error('Error getting today\'s mood:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Trusted Friends Functions
+export const addTrustedFriend = async (userId, friendId) => {
+  try {
+    // First check if user already has 2 trusted friends
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile.success) {
+      return { success: false, error: 'User profile not found' };
+    }
+
+    const currentFriends = userProfile.data.trustedFriends || [];
+    if (currentFriends.length >= 2) {
+      return { success: false, error: 'You can only have up to 2 trusted friends' };
+    }
+
+    // Check if friend is already added
+    if (currentFriends.includes(friendId)) {
+      return { success: false, error: 'This person is already your trusted friend' };
+    }
+
+    // Add friend to user's trusted friends list
+    const updatedFriends = [...currentFriends, friendId];
+    await updateDoc(doc(firestore, 'users', userId), {
+      trustedFriends: updatedFriends,
+      updatedAt: serverTimestamp()
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error adding trusted friend:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const removeTrustedFriend = async (userId, friendId) => {
+  try {
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile.success) {
+      return { success: false, error: 'User profile not found' };
+    }
+
+    const currentFriends = userProfile.data.trustedFriends || [];
+    const updatedFriends = currentFriends.filter(id => id !== friendId);
+
+    await updateDoc(doc(firestore, 'users', userId), {
+      trustedFriends: updatedFriends,
+      updatedAt: serverTimestamp()
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error removing trusted friend:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getTrustedFriends = async (userId) => {
+  try {
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile.success) {
+      return { success: false, error: 'User profile not found' };
+    }
+
+    const trustedFriendIds = userProfile.data.trustedFriends || [];
+    const friendsData = [];
+
+    // Get details for each trusted friend
+    for (const friendId of trustedFriendIds) {
+      const friendProfile = await getUserProfile(friendId);
+      if (friendProfile.success) {
+        friendsData.push({ id: friendId, ...friendProfile.data });
+      }
+    }
+
+    return { success: true, data: friendsData };
+  } catch (error) {
+    console.error('Error getting trusted friends:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const searchStudents = async (searchTerm, excludeUserId) => {
+  try {
+    // Get all students (excluding current user)
+    const q = query(
+      collection(firestore, 'users'),
+      where('role', '==', 'student')
+    );
+    const querySnapshot = await getDocs(q);
+    const students = [];
+    
+    querySnapshot.forEach((doc) => {
+      if (doc.id !== excludeUserId) {
+        const data = doc.data();
+        // Simple search by display name or email
+        if (
+          data.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          data.email?.toLowerCase().includes(searchTerm.toLowerCase())
+        ) {
+          students.push({ id: doc.id, ...data });
+        }
+      }
+    });
+
+    return { success: true, data: students };
+  } catch (error) {
+    console.error('Error searching students:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Emergency Alert Functions
+export const sendEmergencyAlert = async (userId) => {
+  try {
+    // Get user's trusted friends
+    const trustedFriendsResult = await getTrustedFriends(userId);
+    if (!trustedFriendsResult.success) {
+      return { success: false, error: 'Could not retrieve trusted friends' };
+    }
+
+    const trustedFriends = trustedFriendsResult.data;
+    if (trustedFriends.length === 0) {
+      return { success: false, error: 'No trusted friends available to notify' };
+    }
+
+    // Get user profile for alert details
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile.success) {
+      return { success: false, error: 'Could not retrieve user profile' };
+    }
+
+    const userData = userProfile.data;
+    
+    // Create emergency alert record
+    const alertData = {
+      senderId: userId,
+      senderName: userData.displayName || userData.email,
+      senderEmail: userData.email,
+      trustedFriendIds: trustedFriends.map(friend => friend.id),
+      message: `${userData.displayName || 'Your friend'} is experiencing high stress and needs support. Please reach out to them.`,
+      timestamp: serverTimestamp(),
+      createdAt: serverTimestamp(),
+      status: 'sent'
+    };
+
+    const alertRef = await addDoc(collection(firestore, 'emergencyAlerts'), alertData);
+
+    // Create individual notifications for each trusted friend
+    const notificationPromises = trustedFriends.map(friend => 
+      addDoc(collection(firestore, 'notifications'), {
+        userId: friend.id,
+        type: 'emergency_alert',
+        alertId: alertRef.id,
+        senderId: userId,
+        senderName: userData.displayName || userData.email,
+        title: 'Emergency Alert',
+        message: `${userData.displayName || 'Your friend'} is experiencing high stress and needs support.`,
+        isRead: false,
+        createdAt: serverTimestamp()
+      })
+    );
+
+    await Promise.all(notificationPromises);
+
+    return { 
+      success: true, 
+      data: { 
+        alertId: alertRef.id, 
+        notifiedFriends: trustedFriends.length 
+      } 
+    };
+  } catch (error) {
+    console.error('Error sending emergency alert:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getEmergencyAlerts = async (userId) => {
+  try {
+    const q = query(
+      collection(firestore, 'emergencyAlerts'),
+      where('senderId', '==', userId)
+    );
+    const querySnapshot = await getDocs(q);
+    const alerts = [];
+    
+    querySnapshot.forEach((doc) => {
+      alerts.push({ id: doc.id, ...doc.data() });
+    });
+
+    // Sort by timestamp descending
+    alerts.sort((a, b) => {
+      const aTime = a.timestamp?.toMillis?.() || 0;
+      const bTime = b.timestamp?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
+
+    return { success: true, data: alerts };
+  } catch (error) {
+    console.error('Error getting emergency alerts:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getNotifications = async (userId) => {
+  try {
+    const q = query(
+      collection(firestore, 'notifications'),
+      where('userId', '==', userId)
+    );
+    const querySnapshot = await getDocs(q);
+    const notifications = [];
+    
+    querySnapshot.forEach((doc) => {
+      notifications.push({ id: doc.id, ...doc.data() });
+    });
+
+    // Sort by createdAt descending
+    notifications.sort((a, b) => {
+      const aTime = a.createdAt?.toMillis?.() || 0;
+      const bTime = b.createdAt?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
+
+    return { success: true, data: notifications };
+  } catch (error) {
+    console.error('Error getting notifications:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const markNotificationAsRead = async (notificationId) => {
+  try {
+    await updateDoc(doc(firestore, 'notifications', notificationId), {
+      isRead: true,
+      readAt: serverTimestamp()
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error marking notification as read:', error);
     return { success: false, error: error.message };
   }
 };

@@ -19,8 +19,11 @@ import {
   getCounselors, 
   createAppointment, 
   getStudentAppointments,
-  getTodayMood
+  getTodayMood,
+  getTrustedFriends,
+  getNotifications
 } from '../services/firestoreService';
+import EmergencyButton from '../components/EmergencyButton';
 
 export default function StudentDashboard({ navigation }) {
   const [appointments, setAppointments] = useState([]);
@@ -34,16 +37,20 @@ export default function StudentDashboard({ navigation }) {
   const [appointmentTime, setAppointmentTime] = useState('');
   const [bookingLoading, setBookingLoading] = useState(false);
   const [todayMood, setTodayMood] = useState(null);
+  const [trustedFriends, setTrustedFriends] = useState([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const user = auth.currentUser;
   const displayName = user?.displayName || user?.email?.split('@')[0] || 'Student';
 
   const loadData = useCallback(async () => {
     try {
-      const [appointmentsResult, counselorsResult, todayMoodResult] = await Promise.all([
+      const [appointmentsResult, counselorsResult, todayMoodResult, trustedFriendsResult, notificationsResult] = await Promise.all([
         getStudentAppointments(user.uid),
         getCounselors(),
-        getTodayMood(user.uid)
+        getTodayMood(user.uid),
+        getTrustedFriends(user.uid),
+        getNotifications(user.uid)
       ]);
 
       if (appointmentsResult.success) {
@@ -58,6 +65,19 @@ export default function StudentDashboard({ navigation }) {
         setTodayMood(todayMoodResult.data);
       } else {
         setTodayMood(null);
+      }
+
+      if (trustedFriendsResult.success) {
+        setTrustedFriends(trustedFriendsResult.data);
+      } else {
+        setTrustedFriends([]);
+      }
+
+      if (notificationsResult.success) {
+        const unread = notificationsResult.data.filter(n => !n.isRead).length;
+        setUnreadNotifications(unread);
+      } else {
+        setUnreadNotifications(0);
       }
     } catch (error) {
       console.error('Error loading data:', error);
@@ -205,9 +225,24 @@ export default function StudentDashboard({ navigation }) {
               <Text style={styles.greeting}>Hello, {displayName}!</Text>
               <Text style={styles.subGreeting}>How can we support you today?</Text>
             </View>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={24} color="#FFF" />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity 
+                style={styles.notificationButton} 
+                onPress={() => navigation.navigate('NotificationScreen')}
+              >
+                <Ionicons name="notifications-outline" size={24} color="#FFF" />
+                {unreadNotifications > 0 && (
+                  <View style={styles.notificationBadge}>
+                    <Text style={styles.notificationBadgeText}>
+                      {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+                <Ionicons name="log-out-outline" size={24} color="#FFF" />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Today's Mood Status */}
@@ -275,18 +310,34 @@ export default function StudentDashboard({ navigation }) {
                 <Text style={styles.actionButtonSubtitle}>View mood trends</Text>
               </TouchableOpacity>
 
-              {/* Resources Button (Dummy) */}
+              {/* Trusted Friends Button */}
               <TouchableOpacity
-                style={[styles.actionButton, styles.resourcesButton]}
-                onPress={() => Alert.alert('Resources', 'Mental health resources coming soon!')}
+                style={[styles.actionButton, styles.trustedFriendsButton]}
+                onPress={() => navigation.navigate('TrustedFriends')}
               >
                 <View style={styles.actionButtonIcon}>
-                  <Ionicons name="library-outline" size={32} color="#FFF" />
+                  <Ionicons name="people-outline" size={32} color="#FFF" />
+                  {trustedFriends.length > 0 && (
+                    <View style={styles.actionButtonBadge}>
+                      <Text style={styles.actionButtonBadgeText}>{trustedFriends.length}</Text>
+                    </View>
+                  )}
                 </View>
-                <Text style={styles.actionButtonTitle}>Resources</Text>
-                <Text style={styles.actionButtonSubtitle}>Helpful tips & guides</Text>
+                <Text style={styles.actionButtonTitle}>Trusted Friends</Text>
+                <Text style={styles.actionButtonSubtitle}>
+                  {trustedFriends.length === 0 ? 'Add emergency contacts' : `${trustedFriends.length}/2 friends`}
+                </Text>
               </TouchableOpacity>
             </View>
+          </View>
+
+          {/* Emergency Button */}
+          <View style={styles.emergencySection}>
+            <Text style={styles.emergencyTitle}>Need Immediate Support?</Text>
+            <EmergencyButton 
+              onAddFriends={() => navigation.navigate('TrustedFriends')}
+              onContactCounselor={() => setBookingModal(true)}
+            />
           </View>
 
           {/* Quick Stats */}
@@ -480,11 +531,38 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: 'rgba(255, 255, 255, 0.8)',
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  notificationButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 12,
+    borderRadius: 50,
+    position: 'relative',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    backgroundColor: '#FF4444',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  notificationBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFF',
+  },
   logoutButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     padding: 12,
     borderRadius: 50,
-    marginLeft: 10,
   },
   moodStatusContainer: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
@@ -559,8 +637,8 @@ const styles = StyleSheet.create({
   viewStatsButton: {
     backgroundColor: '#FF9800',
   },
-  resourcesButton: {
-    backgroundColor: '#9C27B0',
+  trustedFriendsButton: {
+    backgroundColor: '#2196F3',
   },
   actionButtonIcon: {
     width: 60,
@@ -570,6 +648,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
+    position: 'relative',
+  },
+  actionButtonBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#FF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFF',
+  },
+  actionButtonBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFF',
   },
   moodButtonEmoji: {
     fontSize: 28,
@@ -852,5 +949,19 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  emergencySection: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 30,
+    alignItems: 'center',
+  },
+  emergencyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFF',
+    marginBottom: 8,
+    textAlign: 'center',
   },
 });

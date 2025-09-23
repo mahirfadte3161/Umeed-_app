@@ -15,6 +15,8 @@ import CounselorDashboard from './screens/CounselorDashboard';
 import MoodSelector from './components/MoodSelector';
 import StudentStats from './screens/StudentStats';
 import MoodGraphs from './screens/MoodGraphs';
+import TrustedFriends from './screens/TrustedFriends';
+import NotificationScreen from './screens/NotificationScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -91,6 +93,8 @@ export default function App() {
                   <Stack.Screen name="StudentDashboard" component={StudentDashboard} />
                   <Stack.Screen name="MoodSelector" component={MoodSelector} />
                   <Stack.Screen name="StudentStats" component={StudentStats} />
+                  <Stack.Screen name="TrustedFriends" component={TrustedFriends} />
+                  <Stack.Screen name="NotificationScreen" component={NotificationScreen} />
                 </>
               ) : (
                 <>
