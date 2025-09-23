@@ -2,33 +2,63 @@ import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { auth } from './firebase';
+import { getUserProfile } from './services/firestoreService';
 
 // Import screens
 import SignInScreen from './screens/SignInScreen';
 import SignUpScreen from './screens/SignUpScreen';
-import HomeScreen from './screens/HomeScreen';
+import RoleSelectScreen from './screens/RoleSelectScreen';
+import StudentDashboard from './screens/StudentDashboard';
+import CounselorDashboard from './screens/CounselorDashboard';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   // Listen for auth state changes
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
+    const unsubscribe = auth.onAuthStateChanged(async (user) => {
       setUser(user);
+      
+      if (user) {
+        setProfileLoading(true);
+        try {
+          const profile = await getUserProfile(user.uid);
+          if (profile.success) {
+            setUserProfile(profile.data);
+          } else {
+            // Profile doesn't exist, user needs to select role
+            setUserProfile(null);
+          }
+        } catch (error) {
+          console.error('Error fetching user profile:', error);
+          setUserProfile(null);
+        }
+        setProfileLoading(false);
+      } else {
+        setUserProfile(null);
+      }
+      
       setLoading(false);
     });
     return unsubscribe;
   }, []);
 
+  const handleRoleSelected = (role, userData) => {
+    setUserProfile(userData);
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <Text>Loading...</Text>
+        <ActivityIndicator size="large" color="#667eea" />
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -37,10 +67,29 @@ export default function App() {
     <>
       <NavigationContainer>
         {user ? (
-          // User is signed in - show authenticated content
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="Home" component={HomeScreen} />
-          </Stack.Navigator>
+          profileLoading ? (
+            // Loading user profile
+            <View style={[styles.container, styles.centered]}>
+              <ActivityIndicator size="large" color="#667eea" />
+              <Text style={styles.loadingText}>Setting up your profile...</Text>
+            </View>
+          ) : !userProfile || !userProfile.role ? (
+            // User needs to select role
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="RoleSelect">
+                {(props) => <RoleSelectScreen {...props} onRoleSelected={handleRoleSelected} />}
+              </Stack.Screen>
+            </Stack.Navigator>
+          ) : (
+            // User has profile, show appropriate dashboard
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              {userProfile.role === 'student' ? (
+                <Stack.Screen name="StudentDashboard" component={StudentDashboard} />
+              ) : (
+                <Stack.Screen name="CounselorDashboard" component={CounselorDashboard} />
+              )}
+            </Stack.Navigator>
+          )
         ) : (
           // User is not signed in - show auth screens
           <Stack.Navigator 
@@ -71,5 +120,10 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
   },
 });
