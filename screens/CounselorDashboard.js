@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../firebase';
 import { getCounselorAppointments, updateAppointmentStatus } from '../services/firestoreService';
 
-export default function CounselorDashboard() {
+export default function CounselorDashboard({ navigation }) {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -112,9 +112,17 @@ export default function CounselorDashboard() {
               <Text style={styles.greeting}>Hello, {displayName}!</Text>
               <Text style={styles.subGreeting}>Here are your upcoming sessions</Text>
             </View>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={24} color="#FFF" />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity 
+                style={styles.moodInsightsButton} 
+                onPress={() => navigation.navigate('MoodGraphs')}
+              >
+                <Ionicons name="analytics-outline" size={20} color="#FFF" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+                <Ionicons name="log-out-outline" size={24} color="#FFF" />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Appointments */}
@@ -208,6 +216,15 @@ const styles = StyleSheet.create({
   headerContent: {
     flex: 1,
   },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  moodInsightsButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 12,
+    borderRadius: 50,
+  },
   greeting: {
     fontSize: 28,
     fontWeight: 'bold',
@@ -222,7 +239,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     padding: 12,
     borderRadius: 50,
-    marginLeft: 10,
   },
   section: {
     marginBottom: 30,

@@ -18,10 +18,11 @@ import { auth } from '../firebase';
 import { 
   getCounselors, 
   createAppointment, 
-  getStudentAppointments 
+  getStudentAppointments,
+  getTodayMood
 } from '../services/firestoreService';
 
-export default function StudentDashboard() {
+export default function StudentDashboard({ navigation }) {
   const [appointments, setAppointments] = useState([]);
   const [counselors, setCounselors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,15 +33,17 @@ export default function StudentDashboard() {
   const [appointmentDate, setAppointmentDate] = useState('');
   const [appointmentTime, setAppointmentTime] = useState('');
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [todayMood, setTodayMood] = useState(null);
 
   const user = auth.currentUser;
   const displayName = user?.displayName || user?.email?.split('@')[0] || 'Student';
 
   const loadData = useCallback(async () => {
     try {
-      const [appointmentsResult, counselorsResult] = await Promise.all([
+      const [appointmentsResult, counselorsResult, todayMoodResult] = await Promise.all([
         getStudentAppointments(user.uid),
-        getCounselors()
+        getCounselors(),
+        getTodayMood(user.uid)
       ]);
 
       if (appointmentsResult.success) {
@@ -49,6 +52,12 @@ export default function StudentDashboard() {
 
       if (counselorsResult.success) {
         setCounselors(counselorsResult.data);
+      }
+
+      if (todayMoodResult.success) {
+        setTodayMood(todayMoodResult.data);
+      } else {
+        setTodayMood(null);
       }
     } catch (error) {
       console.error('Error loading data:', error);
@@ -137,6 +146,28 @@ export default function StudentDashboard() {
     return d.toLocaleDateString() + ' at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  const getMoodEmoji = (value) => {
+    const moods = {
+      '-2': '😭',
+      '-1': '😢', 
+      '0': '😐',
+      '1': '😊',
+      '2': '😄'
+    };
+    return moods[value.toString()] || '😐';
+  };
+
+  const getMoodLabel = (value) => {
+    const labels = {
+      '-2': 'Very Sad',
+      '-1': 'Sad',
+      '0': 'Neutral', 
+      '1': 'Happy',
+      '2': 'Very Happy'
+    };
+    return labels[value.toString()] || 'Neutral';
+  };
+
   const handleLogout = () => {
     Alert.alert(
       'Sign Out',
@@ -179,90 +210,104 @@ export default function StudentDashboard() {
             </TouchableOpacity>
           </View>
 
+          {/* Today's Mood Status */}
+          {todayMood ? (
+            <View style={styles.moodStatusContainer}>
+              <Text style={styles.moodStatusTitle}>Today's Mood</Text>
+              <View style={styles.moodStatusDisplay}>
+                <Text style={styles.moodStatusEmoji}>
+                  {getMoodEmoji(todayMood.moodValue)}
+                </Text>
+                <Text style={styles.moodStatusText}>
+                  You're feeling {getMoodLabel(todayMood.moodValue).toLowerCase()} today!
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.moodPromptContainer}>
+              <Text style={styles.moodPromptTitle}>How are you feeling today?</Text>
+              <Text style={styles.moodPromptText}>
+                Track your daily mood to help us better support you
+              </Text>
+            </View>
+          )}
+
+          {/* Main Action Buttons */}
+          <View style={styles.actionButtonsContainer}>
+            <View style={styles.actionButtonsRow}>
+              {/* Book Appointment Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.bookAppointmentButton]}
+                onPress={() => setBookingModal(true)}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="calendar-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>Book Appointment</Text>
+                <Text style={styles.actionButtonSubtitle}>Talk to a counselor</Text>
+              </TouchableOpacity>
+
+              {/* Log Mood Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.logMoodButton]}
+                onPress={() => navigation.navigate('MoodSelector')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Text style={styles.moodButtonEmoji}>😊</Text>
+                </View>
+                <Text style={styles.actionButtonTitle}>Log Mood</Text>
+                <Text style={styles.actionButtonSubtitle}>
+                  {todayMood ? 'Update today\'s mood' : 'How do you feel?'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.actionButtonsRow}>
+              {/* View Stats Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.viewStatsButton]}
+                onPress={() => navigation.navigate('StudentStats')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="stats-chart-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>My Stats</Text>
+                <Text style={styles.actionButtonSubtitle}>View mood trends</Text>
+              </TouchableOpacity>
+
+              {/* Resources Button (Dummy) */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.resourcesButton]}
+                onPress={() => Alert.alert('Resources', 'Mental health resources coming soon!')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="library-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>Resources</Text>
+                <Text style={styles.actionButtonSubtitle}>Helpful tips & guides</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Quick Stats */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statCard}>
-              <Ionicons name="calendar-outline" size={24} color="#667eea" />
-              <Text style={styles.statNumber}>{appointments.length}</Text>
-              <Text style={styles.statLabel}>Appointments</Text>
+          <View style={styles.quickStatsContainer}>
+            <View style={styles.quickStatCard}>
+              <Ionicons name="calendar-outline" size={20} color="#667eea" />
+              <Text style={styles.quickStatNumber}>{appointments.length}</Text>
+              <Text style={styles.quickStatLabel}>Appointments</Text>
             </View>
-            <View style={styles.statCard}>
-              <Ionicons name="people-outline" size={24} color="#667eea" />
-              <Text style={styles.statNumber}>{counselors.length}</Text>
-              <Text style={styles.statLabel}>Counselors Available</Text>
+            <View style={styles.quickStatCard}>
+              <Ionicons name="people-outline" size={20} color="#667eea" />
+              <Text style={styles.quickStatNumber}>{counselors.length}</Text>
+              <Text style={styles.quickStatLabel}>Counselors</Text>
             </View>
-          </View>
-
-          {/* Book New Appointment */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Available Counselors</Text>
-            {counselors.length > 0 ? (
-              <View style={styles.counselorsList}>
-                {counselors.map((counselor) => (
-                  <View key={counselor.id} style={styles.counselorCard}>
-                    <View style={styles.counselorHeader}>
-                      <View style={styles.counselorAvatar}>
-                        <Ionicons name="person" size={24} color="#667eea" />
-                      </View>
-                      <View style={styles.counselorInfo}>
-                        <Text style={styles.counselorName}>{counselor.displayName}</Text>
-                        <Text style={styles.counselorSpecialization}>
-                          {counselor.specialization || 'Mental Health Counselor'}
-                        </Text>
-                        <Text style={styles.counselorEmail}>{counselor.email}</Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.bookButton}
-                      onPress={() => handleBookAppointment(counselor)}
-                    >
-                      <Text style={styles.bookButtonText}>Book Appointment</Text>
-                      <Ionicons name="add-circle-outline" size={18} color="#FFF" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <View style={styles.emptyState}>
-                <Ionicons name="people-outline" size={48} color="#CCC" />
-                <Text style={styles.emptyText}>No counselors available at the moment</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Your Appointments */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Appointments</Text>
-            {appointments.length > 0 ? (
-              <View style={styles.appointmentsList}>
-                {appointments.map((appointment) => (
-                  <View key={appointment.id} style={styles.appointmentCard}>
-                    <View style={styles.appointmentHeader}>
-                      <View style={styles.appointmentInfo}>
-                        <Text style={styles.appointmentCounselor}>
-                          {appointment.counselorName}
-                        </Text>
-                        <Text style={styles.appointmentDate}>
-                          {formatDate(appointment.appointmentDate)}
-                        </Text>
-                        <Text style={styles.appointmentReason}>
-                          Reason: {appointment.reason}
-                        </Text>
-                      </View>
-                      <View style={[styles.statusBadge, { backgroundColor: getStatusColor(appointment.status) }]}>
-                        <Text style={styles.statusText}>{appointment.status.toUpperCase()}</Text>
-                      </View>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <View style={styles.emptyState}>
-                <Ionicons name="calendar-outline" size={48} color="#CCC" />
-                <Text style={styles.emptyText}>No appointments yet</Text>
-                <Text style={styles.emptySubtext}>Book your first session with a counselor</Text>
-              </View>
-            )}
+            <View style={styles.quickStatCard}>
+              <Ionicons name="trending-up-outline" size={20} color="#667eea" />
+              <Text style={styles.quickStatNumber}>
+                {todayMood ? getMoodEmoji(todayMood.moodValue) : '😐'}
+              </Text>
+              <Text style={styles.quickStatLabel}>Today</Text>
+            </View>
           </View>
         </ScrollView>
 
@@ -274,72 +319,120 @@ export default function StudentDashboard() {
         >
           <SafeAreaView style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={() => setBookingModal(false)}>
+              <TouchableOpacity onPress={() => {
+                setBookingModal(false);
+                setSelectedCounselor(null);
+              }}>
                 <Ionicons name="close" size={24} color="#333" />
               </TouchableOpacity>
-              <Text style={styles.modalTitle}>Book Appointment</Text>
+              <Text style={styles.modalTitle}>
+                {selectedCounselor ? 'Book Appointment' : 'Choose Counselor'}
+              </Text>
               <View style={styles.placeholder} />
             </View>
 
             <ScrollView style={styles.modalContent}>
-              <View style={styles.counselorPreview}>
-                <View style={styles.counselorAvatar}>
-                  <Ionicons name="person" size={24} color="#667eea" />
+              {!selectedCounselor ? (
+                // Counselor Selection
+                <View>
+                  <Text style={styles.sectionDescription}>
+                    Choose a counselor you'd like to speak with:
+                  </Text>
+                  {counselors.length > 0 ? (
+                    <View style={styles.counselorsList}>
+                      {counselors.map((counselor) => (
+                        <TouchableOpacity
+                          key={counselor.id}
+                          style={styles.counselorCard}
+                          onPress={() => handleBookAppointment(counselor)}
+                        >
+                          <View style={styles.counselorHeader}>
+                            <View style={styles.counselorAvatar}>
+                              <Ionicons name="person" size={24} color="#667eea" />
+                            </View>
+                            <View style={styles.counselorInfo}>
+                              <Text style={styles.counselorName}>{counselor.displayName}</Text>
+                              <Text style={styles.counselorSpecialization}>
+                                {counselor.specialization || 'Mental Health Counselor'}
+                              </Text>
+                              <Text style={styles.counselorEmail}>{counselor.email}</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={20} color="#667eea" />
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ) : (
+                    <View style={styles.emptyState}>
+                      <Ionicons name="people-outline" size={48} color="#CCC" />
+                      <Text style={styles.emptyText}>No counselors available</Text>
+                      <Text style={styles.emptySubtext}>Please try again later</Text>
+                    </View>
+                  )}
                 </View>
-                <Text style={styles.selectedCounselorName}>
-                  {selectedCounselor?.displayName}
-                </Text>
-                <Text style={styles.selectedCounselorEmail}>
-                  {selectedCounselor?.email}
-                </Text>
-              </View>
+              ) : (
+                // Appointment Booking Form
+                <View>
+                  <View style={styles.counselorPreview}>
+                    <View style={styles.counselorAvatar}>
+                      <Ionicons name="person" size={24} color="#667eea" />
+                    </View>
+                    <Text style={styles.selectedCounselorName}>
+                      {selectedCounselor?.displayName}
+                    </Text>
+                    <Text style={styles.selectedCounselorEmail}>
+                      {selectedCounselor?.email}
+                    </Text>
+                  </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Reason for Appointment</Text>
-                <TextInput
-                  style={styles.textArea}
-                  placeholder="Describe what you'd like to discuss..."
-                  value={appointmentReason}
-                  onChangeText={setAppointmentReason}
-                  multiline
-                  numberOfLines={4}
-                />
-              </View>
+                  <View style={styles.inputContainer}>
+                    <Text style={styles.inputLabel}>Reason for Appointment</Text>
+                    <TextInput
+                      style={styles.textArea}
+                      placeholder="Describe what you'd like to discuss..."
+                      value={appointmentReason}
+                      onChangeText={setAppointmentReason}
+                      multiline
+                      numberOfLines={4}
+                    />
+                  </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Preferred Date</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="YYYY-MM-DD"
-                  value={appointmentDate}
-                  onChangeText={setAppointmentDate}
-                />
-              </View>
+                  <View style={styles.inputContainer}>
+                    <Text style={styles.inputLabel}>Preferred Date</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="YYYY-MM-DD"
+                      value={appointmentDate}
+                      onChangeText={setAppointmentDate}
+                    />
+                  </View>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Preferred Time</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="HH:MM (24-hour format)"
-                  value={appointmentTime}
-                  onChangeText={setAppointmentTime}
-                />
-              </View>
+                  <View style={styles.inputContainer}>
+                    <Text style={styles.inputLabel}>Preferred Time</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="HH:MM (24-hour format)"
+                      value={appointmentTime}
+                      onChangeText={setAppointmentTime}
+                    />
+                  </View>
 
-              <TouchableOpacity
-                style={styles.submitButton}
-                onPress={submitAppointment}
-                disabled={bookingLoading}
-              >
-                {bookingLoading ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <Text style={styles.submitButtonText}>Book Appointment</Text>
-                    <Ionicons name="checkmark-circle" size={18} color="#FFF" />
-                  </>
-                )}
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.submitButton}
+                    onPress={submitAppointment}
+                    disabled={bookingLoading}
+                  >
+                    {bookingLoading ? (
+                      <ActivityIndicator color="#FFF" />
+                    ) : (
+                      <>
+                        <Text style={styles.submitButtonText}>Book Appointment</Text>
+                        <Ionicons name="checkmark-circle" size={18} color="#FFF" />
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
             </ScrollView>
           </SafeAreaView>
         </Modal>
@@ -393,10 +486,133 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     marginLeft: 10,
   },
-  statsContainer: {
+  moodStatusContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 30,
+    alignItems: 'center',
+  },
+  moodStatusTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
+    marginBottom: 12,
+  },
+  moodStatusDisplay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  moodStatusEmoji: {
+    fontSize: 32,
+  },
+  moodStatusText: {
+    fontSize: 16,
+    color: '#FFF',
+    fontWeight: '500',
+  },
+  moodPromptContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 30,
+    alignItems: 'center',
+  },
+  moodPromptTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
+    marginBottom: 8,
+  },
+  moodPromptText: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+    textAlign: 'center',
+  },
+  actionButtonsContainer: {
+    marginBottom: 30,
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 16,
+  },
+  actionButton: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 20,
+    padding: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  bookAppointmentButton: {
+    backgroundColor: '#667eea',
+  },
+  logMoodButton: {
+    backgroundColor: '#4CAF50',
+  },
+  viewStatsButton: {
+    backgroundColor: '#FF9800',
+  },
+  resourcesButton: {
+    backgroundColor: '#9C27B0',
+  },
+  actionButtonIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  moodButtonEmoji: {
+    fontSize: 28,
+  },
+  actionButtonTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  actionButtonSubtitle: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.9)',
+    textAlign: 'center',
+  },
+  quickStatsContainer: {
     flexDirection: 'row',
     gap: 16,
     marginBottom: 30,
+  },
+  quickStatCard: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  quickStatNumber: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginTop: 8,
+  },
+  quickStatLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
   },
   statCard: {
     flex: 1,
@@ -429,6 +645,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFF',
     marginBottom: 16,
+  },
+  sectionDescription: {
+    fontSize: 16,
+    color: '#333',
+    marginBottom: 20,
+    textAlign: 'center',
   },
   counselorsList: {
     gap: 16,

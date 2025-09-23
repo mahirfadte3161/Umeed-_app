@@ -12,6 +12,9 @@ import SignUpScreen from './screens/SignUpScreen';
 import RoleSelectScreen from './screens/RoleSelectScreen';
 import StudentDashboard from './screens/StudentDashboard';
 import CounselorDashboard from './screens/CounselorDashboard';
+import MoodSelector from './components/MoodSelector';
+import StudentStats from './screens/StudentStats';
+import MoodGraphs from './screens/MoodGraphs';
 
 const Stack = createNativeStackNavigator();
 
@@ -84,9 +87,16 @@ export default function App() {
             // User has profile, show appropriate dashboard
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               {userProfile.role === 'student' ? (
-                <Stack.Screen name="StudentDashboard" component={StudentDashboard} />
+                <>
+                  <Stack.Screen name="StudentDashboard" component={StudentDashboard} />
+                  <Stack.Screen name="MoodSelector" component={MoodSelector} />
+                  <Stack.Screen name="StudentStats" component={StudentStats} />
+                </>
               ) : (
-                <Stack.Screen name="CounselorDashboard" component={CounselorDashboard} />
+                <>
+                  <Stack.Screen name="CounselorDashboard" component={CounselorDashboard} />
+                  <Stack.Screen name="MoodGraphs" component={MoodGraphs} />
+                </>
               )}
             </Stack.Navigator>
           )

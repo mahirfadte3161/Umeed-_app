@@ -226,3 +226,125 @@ export const getAppointmentWithDetails = async (appointmentId) => {
     return { success: false, error: error.message };
   }
 };
+
+// Mood Tracking Functions
+export const saveDailyMood = async (studentId, moodValue) => {
+  try {
+    const today = new Date();
+    const dateString = today.toISOString().split('T')[0]; // YYYY-MM-DD format
+    const moodId = `${studentId}_${dateString}`;
+    
+    await setDoc(doc(firestore, 'moods', moodId), {
+      studentId,
+      moodValue, // -2 to 2
+      date: dateString,
+      timestamp: serverTimestamp(),
+      createdAt: serverTimestamp()
+    }, { merge: true }); // merge: true allows updating same day mood
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error saving daily mood:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getStudentMoodHistory = async (studentId, days = 30) => {
+  try {
+    // Avoid composite index requirement by not ordering in Firestore; sort on client
+    const q = query(
+      collection(firestore, 'moods'),
+      where('studentId', '==', studentId)
+    );
+    const querySnapshot = await getDocs(q);
+    const moods = [];
+    querySnapshot.forEach((doc) => {
+      moods.push({ id: doc.id, ...doc.data() });
+    });
+
+    // Sort by date descending (dates are stored as YYYY-MM-DD so string sort works)
+    moods.sort((a, b) => {
+      if (!a.date && !b.date) return 0;
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return b.date.localeCompare(a.date);
+    });
+    
+    // Limit to specified number of days
+    const limitedMoods = moods.slice(0, days);
+    
+    return { success: true, data: limitedMoods };
+  } catch (error) {
+    console.error('Error getting student mood history:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getAllStudentMoods = async (days = 30) => {
+  try {
+    // Get all moods from the last specified days
+    const today = new Date();
+    const startDate = new Date(today.getTime() - (days * 24 * 60 * 60 * 1000));
+    const startDateString = startDate.toISOString().split('T')[0];
+    
+    // Avoid composite index requirement by not ordering in Firestore
+    const q = query(
+      collection(firestore, 'moods'),
+      where('date', '>=', startDateString)
+    );
+    const querySnapshot = await getDocs(q);
+    const moods = [];
+    querySnapshot.forEach((doc) => {
+      moods.push({ id: doc.id, ...doc.data() });
+    });
+    
+    // Sort by date descending on client side
+    moods.sort((a, b) => {
+      if (!a.date && !b.date) return 0;
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return b.date.localeCompare(a.date);
+    });
+    
+    // Group by student
+    const moodsByStudent = {};
+    for (const mood of moods) {
+      if (!moodsByStudent[mood.studentId]) {
+        moodsByStudent[mood.studentId] = [];
+      }
+      moodsByStudent[mood.studentId].push(mood);
+    }
+    
+    // Sort each student's moods by date descending
+    for (const studentId in moodsByStudent) {
+      moodsByStudent[studentId].sort((a, b) => {
+        if (!a.date && !b.date) return 0;
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return b.date.localeCompare(a.date);
+      });
+    }
+    
+    return { success: true, data: moodsByStudent };
+  } catch (error) {
+    console.error('Error getting all student moods:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getTodayMood = async (studentId) => {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const moodId = `${studentId}_${today}`;
+    const moodDoc = await getDoc(doc(firestore, 'moods', moodId));
+    
+    if (moodDoc.exists()) {
+      return { success: true, data: moodDoc.data() };
+    } else {
+      return { success: false, error: 'No mood recorded for today' };
+    }
+  } catch (error) {
+    console.error('Error getting today\'s mood:', error);
+    return { success: false, error: error.message };
+  }
+};
