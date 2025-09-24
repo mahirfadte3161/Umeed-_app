@@ -9,17 +9,23 @@ import {
   Alert,
   RefreshControl,
   ActivityIndicator,
+  Dimensions,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth } from '../firebase';
 import { getCounselorAppointments, updateAppointmentStatus } from '../services/firestoreService';
+
+const { width, height } = Dimensions.get('window');
 
 export default function CounselorDashboard({ navigation }) {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
+  
+  const insets = useSafeAreaInsets();
   const user = auth.currentUser;
   const displayName = user?.displayName || user?.email?.split('@')[0] || 'Counselor';
 
@@ -101,10 +107,11 @@ export default function CounselorDashboard({ navigation }) {
 
   return (
     <LinearGradient colors={['#667eea', '#764ba2']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <View style={[styles.safeArea, { paddingTop: insets.top }]}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 20 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFF" />}
+          showsVerticalScrollIndicator={false}
         >
           {/* Header */}
           <View style={styles.header}>
@@ -200,7 +207,7 @@ export default function CounselorDashboard({ navigation }) {
             )}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </LinearGradient>
   );
 }
@@ -223,64 +230,91 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   scrollContent: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 30,
-    minHeight: 60,
+    marginBottom: 24,
+    paddingTop: 8,
+    minHeight: 80,
   },
   headerContent: {
     flex: 1,
+    paddingRight: 16,
   },
   headerActions: {
     flexDirection: 'row',
     gap: 8,
     flexWrap: 'wrap',
-    maxWidth: '60%',
+    maxWidth: width * 0.5,
     justifyContent: 'flex-end',
+    alignItems: 'flex-start',
   },
   moodInsightsButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 10,
+    padding: Platform.OS === 'ios' ? 12 : 10,
     borderRadius: 50,
-    marginBottom: 4,
+    marginBottom: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   notificationsButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 10,
+    padding: Platform.OS === 'ios' ? 12 : 10,
     borderRadius: 50,
-    marginBottom: 4,
+    marginBottom: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   concernAlertsButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 10,
+    padding: Platform.OS === 'ios' ? 12 : 10,
     borderRadius: 50,
-    marginBottom: 4,
+    marginBottom: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   profileButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 10,
+    padding: Platform.OS === 'ios' ? 12 : 10,
     borderRadius: 50,
-    marginBottom: 4,
+    marginBottom: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   greeting: {
-    fontSize: 28,
+    fontSize: width < 375 ? 24 : 28,
     fontWeight: 'bold',
     color: '#FFF',
     marginBottom: 4,
+    flexShrink: 1,
   },
   subGreeting: {
-    fontSize: 16,
+    fontSize: width < 375 ? 14 : 16,
     color: 'rgba(255, 255, 255, 0.8)',
+    flexShrink: 1,
   },
   logoutButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 10,
+    padding: Platform.OS === 'ios' ? 12 : 10,
     borderRadius: 50,
-    marginBottom: 4,
+    marginBottom: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   section: {
     marginBottom: 30,

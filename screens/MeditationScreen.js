@@ -10,9 +10,12 @@ import {
   Alert,
   Animated,
   Vibration,
+  Dimensions,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth } from '../firebase';
 import { 
   saveMeditationSession, 
@@ -73,6 +76,8 @@ const BREATHING_TECHNIQUES = {
   'triangle': { inhale: 4, hold: 4, exhale: 4, cycles: 8 }
 };
 
+const { width, height } = Dimensions.get('window');
+
 export default function MeditationScreen({ navigation }) {
   const [selectedType, setSelectedType] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
@@ -89,6 +94,7 @@ export default function MeditationScreen({ navigation }) {
   
   const intervalRef = useRef(null);
   const phaseIntervalRef = useRef(null);
+  const insets = useSafeAreaInsets();
   const user = auth.currentUser;
 
   useEffect(() => {
@@ -294,7 +300,7 @@ export default function MeditationScreen({ navigation }) {
   if (showBreathingGuide && isActive) {
     return (
       <LinearGradient colors={MEDITATION_TYPES[selectedType].color} style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
+        <View style={[styles.safeArea, { paddingTop: insets.top }]}>
           <View style={styles.breathingGuideContainer}>
             {/* Header */}
             <View style={styles.breathingHeader}>
@@ -339,14 +345,14 @@ export default function MeditationScreen({ navigation }) {
               </TouchableOpacity>
             </View>
           </View>
-        </SafeAreaView>
+        </View>
       </LinearGradient>
     );
   }
 
   return (
     <LinearGradient colors={['#667eea', '#764ba2']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <View style={[styles.safeArea, { paddingTop: insets.top }]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity 
@@ -359,7 +365,11 @@ export default function MeditationScreen({ navigation }) {
           <View style={styles.placeholder} />
         </View>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView 
+          style={styles.content} 
+          contentContainerStyle={[{ paddingBottom: insets.bottom + 20 }]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Stats Card */}
           {sessionStats && (
             <View style={styles.statsCard}>
@@ -434,7 +444,7 @@ export default function MeditationScreen({ navigation }) {
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </LinearGradient>
   );
 }

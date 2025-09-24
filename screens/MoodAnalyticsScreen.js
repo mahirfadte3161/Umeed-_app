@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineChart, PieChart, BarChart } from 'react-native-chart-kit';
 import { auth } from '../firebase';
 import { getStudentMoodHistory } from '../services/firestoreService';
@@ -93,6 +94,7 @@ export default function MoodAnalyticsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [insights, setInsights] = useState(null);
   
+  const insets = useSafeAreaInsets();
   const user = auth.currentUser;
 
   useEffect(() => {
@@ -211,7 +213,7 @@ export default function MoodAnalyticsScreen({ navigation }) {
 
   return (
     <LinearGradient colors={['#667eea', '#764ba2']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <View style={[styles.safeArea, { paddingTop: insets.top }]}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity 
@@ -224,7 +226,11 @@ export default function MoodAnalyticsScreen({ navigation }) {
           <View style={styles.placeholder} />
         </View>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView 
+          style={styles.content} 
+          contentContainerStyle={[{ paddingBottom: insets.bottom + 20 }]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Period Selection */}
           <View style={styles.periodSelector}>
             {Object.entries(ANALYTICS_PERIODS).map(([key, period]) => (
@@ -384,7 +390,7 @@ export default function MoodAnalyticsScreen({ navigation }) {
             </TouchableOpacity>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </LinearGradient>
   );
 }
