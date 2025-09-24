@@ -13,16 +13,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../firebase';
 import { getStudentMoodHistory } from '../services/firestoreService';
+import { MOOD_DATA, getMoodImageComponent } from '../utils/moodUtils';
 
 const { width } = Dimensions.get('window');
 
-const MOOD_CONFIG = {
-  '-2': { emoji: '😭', label: 'Very Sad', color: '#FF4444' },
-  '-1': { emoji: '😢', label: 'Sad', color: '#FF8A44' },
-  '0': { emoji: '😐', label: 'Neutral', color: '#FFC107' },
-  '1': { emoji: '😊', label: 'Happy', color: '#8BC34A' },
-  '2': { emoji: '😄', label: 'Very Happy', color: '#4CAF50' },
-};
+// Using MOOD_DATA from utils instead
 
 export default function StudentStats({ navigation }) {
   const [moodHistory, setMoodHistory] = useState([]);
@@ -93,7 +88,7 @@ export default function StudentStats({ navigation }) {
           <View style={styles.yAxis}>
             {[2, 1, 0, -1, -2].map((value) => (
               <View key={value} style={styles.yAxisItem}>
-                <Text style={styles.yAxisEmoji}>{MOOD_CONFIG[value].emoji}</Text>
+                {getMoodImageComponent(value, styles.yAxisImage)}
               </View>
             ))}
           </View>
@@ -154,13 +149,11 @@ export default function StudentStats({ navigation }) {
                         {
                           left: x,
                           top: y,
-                          backgroundColor: MOOD_CONFIG[mood.moodValue].color,
+                          backgroundColor: MOOD_DATA.find(m => m.value === mood.moodValue)?.color || '#FFC107',
                         },
                       ]}
                     >
-                      <Text style={styles.dataPointEmoji}>
-                        {MOOD_CONFIG[mood.moodValue].emoji}
-                      </Text>
+                      {getMoodImageComponent(mood.moodValue, styles.dataPointImage)}
                     </View>
                   </View>
                 );
@@ -199,16 +192,14 @@ export default function StudentStats({ navigation }) {
             const percentage = total > 0 ? (count / total) * 100 : 0;
             return (
               <View key={moodValue} style={styles.distributionItem}>
-                <Text style={styles.distributionEmoji}>
-                  {MOOD_CONFIG[moodValue].emoji}
-                </Text>
+                {getMoodImageComponent(parseInt(moodValue), styles.distributionImage)}
                 <View style={styles.distributionBar}>
                   <View
                     style={[
                       styles.distributionFill,
                       {
                         width: `${percentage}%`,
-                        backgroundColor: MOOD_CONFIG[moodValue].color,
+                        backgroundColor: MOOD_DATA.find(m => m.value === parseInt(moodValue))?.color || '#FFC107',
                       },
                     ]}
                   />
@@ -278,9 +269,7 @@ export default function StudentStats({ navigation }) {
               <Text style={styles.summaryLabel}>Days Tracked</Text>
             </View>
             <View style={styles.summaryCard}>
-              <Text style={styles.summaryEmoji}>
-                {MOOD_CONFIG[Math.round(getAverageMood()).toString()]?.emoji || '😐'}
-              </Text>
+              {getMoodImageComponent(Math.round(getAverageMood()), styles.summaryImage)}
               <Text style={styles.summaryLabel}>Average Mood</Text>
             </View>
           </View>
@@ -398,9 +387,11 @@ const styles = StyleSheet.create({
     color: '#667eea',
     marginBottom: 4,
   },
-  summaryEmoji: {
-    fontSize: 32,
-    marginBottom: 4,
+  summaryImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginBottom: 8,
   },
   summaryLabel: {
     fontSize: 14,
@@ -444,8 +435,10 @@ const styles = StyleSheet.create({
   yAxisItem: {
     alignItems: 'center',
   },
-  yAxisEmoji: {
-    fontSize: 16,
+  yAxisImage: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
   },
   chartArea: {
     position: 'relative',
@@ -475,8 +468,10 @@ const styles = StyleSheet.create({
     borderColor: '#FFF',
     zIndex: 2,
   },
-  dataPointEmoji: {
-    fontSize: 10,
+  dataPointImage: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
   },
   connectingLine: {
     position: 'absolute',
@@ -526,10 +521,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  distributionEmoji: {
-    fontSize: 20,
-    width: 30,
-    textAlign: 'center',
+  distributionImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
   distributionBar: {
     flex: 1,

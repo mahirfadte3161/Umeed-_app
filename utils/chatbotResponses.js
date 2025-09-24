@@ -57,15 +57,15 @@ export const mentalHealthResponses = {
   // Response templates for different categories
   responses: {
     sadness: [
-      "I'm sorry you're feeling down. It's completely normal to have these feelings, and they're valid. Remember that sadness is temporary. Have you tried talking to someone you trust about what's bothering you?",
-      "I hear that you're going through a tough time. Sometimes writing down your thoughts or doing something creative can help process these feelings. Would you like to try some gentle activities that might help lift your mood?",
-      "Feeling sad can be really heavy. Remember to be kind to yourself during this time. Small steps like going for a walk, listening to music, or calling a friend can sometimes help. You're not alone in this.",
+      "I can hear the sadness in your words, and I want you to know that what you're feeling is completely valid. Sadness is a natural human emotion that signals something important needs our attention. It's okay to sit with these feelings while also taking gentle steps to care for yourself. Have you been able to identify what might be contributing to these feelings?",
+      "Thank you for trusting me with these difficult emotions. When we're going through tough times, it's important to remember that healing isn't linear - some days will be harder than others, and that's completely normal. What has helped you cope with difficult feelings in the past? Sometimes reconnecting with those strategies can be a good starting point.",
+      "I'm sitting here with you in this difficult moment. Sadness can feel overwhelming, but it's also your mind's way of processing something important. While you're navigating this, please be especially gentle with yourself. What would you say to a good friend who was feeling exactly how you're feeling right now?",
     ],
     
     anxiety: [
-      "I understand you're feeling anxious. Try taking slow, deep breaths - in for 4 counts, hold for 4, out for 4. This can help calm your nervous system. What specific situation is causing you the most worry right now?",
-      "Anxiety can feel overwhelming, but remember that you've gotten through difficult times before. Grounding techniques can help - try naming 5 things you can see, 4 you can hear, 3 you can touch, 2 you can smell, and 1 you can taste.",
-      "When anxiety strikes, it's important to remember that these feelings will pass. Consider breaking down whatever you're worried about into smaller, manageable steps. You don't have to handle everything at once.",
+      "I can sense the anxiety you're experiencing, and I want to validate how overwhelming that can feel. Anxiety often tries to protect us by anticipating problems, but sometimes it goes into overdrive. Right now, let's focus on bringing you back to this present moment. Can you feel your feet on the ground? Take a slow breath with me - in for 4, hold for 4, out for 6. What thoughts are creating the most worry for you right now?",
+      "Anxiety has a way of making everything feel urgent and catastrophic. I want you to know that what you're feeling is real and valid, and also that anxiety often lies to us about how dangerous situations actually are. You've navigated challenges before - that resilience is still within you. What's one small thing that usually helps you feel more grounded?",
+      "I hear how much your mind is racing right now. Anxiety can feel like being trapped in a storm of 'what-ifs.' Let's try to anchor you in the present moment. Can you name three things you can see around you right now? Sometimes when we're anxious, our nervous system needs us to prove we're safe in this moment.",
     ],
     
     anger: [
@@ -93,9 +93,9 @@ export const mentalHealthResponses = {
     ],
     
     help_seeking: [
-      "I'm really glad you're reaching out for support - that takes courage. While I can offer some general guidance, please consider talking to a counselor or trusted friend about what you're going through. You deserve professional support.",
-      "Asking for help is actually a sign of strength, not weakness. Have you considered booking an appointment with one of our counselors through the app? They're trained specifically to help students with challenges like yours.",
-      "It's wonderful that you're looking for support. In addition to chatting here, you might find it helpful to talk to a counselor, join a support group, or even call a mental health helpline if you need immediate support.",
+      "I'm deeply moved that you've chosen to reach out. That takes real courage, especially when you're struggling. Recognizing that you need support is actually the first step toward healing. While I'm here to listen and offer some guidance, I also want to make sure you have access to the level of support you deserve. Our licensed counselors are specially trained to help with exactly what you're experiencing.",
+      "What you've done by asking for help shows incredible strength and self-awareness. Many people suffer in silence, but you've taken the brave step of reaching out. I'm wondering - have you thought about connecting with one of our professional counselors? They have specialized training in helping students navigate challenges like yours, and they can offer tools and perspectives that might be really valuable.",
+      "I'm honored that you trust me with what you're going through. Seeking support is one of the most courageous things we can do as humans. While our conversation here can provide some comfort, I also want to make sure you have access to comprehensive support. Professional counselors can offer specialized techniques and ongoing support that can make a real difference in your healing journey.",
     ],
     
     academic: [
@@ -165,11 +165,11 @@ export function generateChatbotResponse(userMessage) {
 // Function to get a random encouraging message
 export function getEncouragingMessage() {
   const encouragingMessages = [
-    "Remember, you're stronger than you know. 💙",
-    "It's okay to not be okay sometimes. You're doing your best. 🌟",
-    "Every small step forward counts. You've got this! 💪",
-    "Be patient with yourself. Healing takes time. 🌱",
-    "You are worthy of love, support, and happiness. ❤️",
+    "Remember, you're stronger than you know. Your resilience has brought you this far.",
+    "It's okay to not be okay sometimes. You're doing your best, and that's what matters.",
+    "Every small step forward counts. You've got this, one moment at a time.",
+    "Be patient with yourself. Healing takes time, and you deserve compassion during this journey.",
+    "You are worthy of love, support, and happiness. Your life has meaning and value.",
   ];
   
   return encouragingMessages[Math.floor(Math.random() * encouragingMessages.length)];

@@ -27,6 +27,7 @@ import {
   createAppointmentWithAvailability
 } from '../services/firestoreService';
 import EmergencyButton from '../components/EmergencyButton';
+import { getMoodImageComponent, getMoodImage } from '../utils/moodUtils';
 
 export default function StudentDashboard({ navigation }) {
   const [appointments, setAppointments] = useState([]);
@@ -220,16 +221,7 @@ export default function StudentDashboard({ navigation }) {
     return d.toLocaleDateString() + ' at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const getMoodEmoji = (value) => {
-    const moods = {
-      '-2': '😭',
-      '-1': '😢', 
-      '0': '😐',
-      '1': '😊',
-      '2': '😄'
-    };
-    return moods[value.toString()] || '😐';
-  };
+  // Removed - using getMoodImageComponent from utils instead
 
   const getMoodLabel = (value) => {
     const labels = {
@@ -310,9 +302,7 @@ export default function StudentDashboard({ navigation }) {
             <View style={styles.moodStatusContainer}>
               <Text style={styles.moodStatusTitle}>Today's Mood</Text>
               <View style={styles.moodStatusDisplay}>
-                <Text style={styles.moodStatusEmoji}>
-                  {getMoodEmoji(todayMood.moodValue)}
-                </Text>
+                {getMoodImageComponent(todayMood.moodValue, styles.moodStatusImage)}
                 <Text style={styles.moodStatusText}>
                   You're feeling {getMoodLabel(todayMood.moodValue).toLowerCase()} today!
                 </Text>
@@ -348,7 +338,7 @@ export default function StudentDashboard({ navigation }) {
                 onPress={() => navigation.navigate('MoodSelector')}
               >
                 <View style={styles.actionButtonIcon}>
-                  <Text style={styles.moodButtonEmoji}>😊</Text>
+                  {getMoodImageComponent(1, styles.moodButtonImage)}
                 </View>
                 <Text style={styles.actionButtonTitle}>Log Mood</Text>
                 <Text style={styles.actionButtonSubtitle}>
@@ -358,16 +348,42 @@ export default function StudentDashboard({ navigation }) {
             </View>
 
             <View style={styles.actionButtonsRow}>
-              {/* View Stats Button */}
+              {/* Enhanced Mood Analytics Button */}
               <TouchableOpacity
                 style={[styles.actionButton, styles.viewStatsButton]}
-                onPress={() => navigation.navigate('StudentStats')}
+                onPress={() => navigation.navigate('MoodAnalyticsScreen')}
               >
                 <View style={styles.actionButtonIcon}>
-                  <Ionicons name="stats-chart-outline" size={32} color="#FFF" />
+                  <Ionicons name="analytics-outline" size={32} color="#FFF" />
                 </View>
-                <Text style={styles.actionButtonTitle}>My Stats</Text>
-                <Text style={styles.actionButtonSubtitle}>View mood trends</Text>
+                <Text style={styles.actionButtonTitle}>Mood Analytics</Text>
+                <Text style={styles.actionButtonSubtitle}>Insights & trends</Text>
+              </TouchableOpacity>
+
+              {/* Meditation Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.meditationButton]}
+                onPress={() => navigation.navigate('MeditationScreen')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="leaf-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>Meditation</Text>
+                <Text style={styles.actionButtonSubtitle}>Mindfulness & breathing</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.actionButtonsRow}>
+              {/* Community Groups Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.communityButton]}
+                onPress={() => navigation.navigate('CommunityGroupsScreen')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="people-circle-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>Support Groups</Text>
+                <Text style={styles.actionButtonSubtitle}>Connect with peers</Text>
               </TouchableOpacity>
 
               {/* Trusted Friends Button */}
@@ -403,8 +419,17 @@ export default function StudentDashboard({ navigation }) {
                 <Text style={styles.actionButtonSubtitle}>Chat about your feelings</Text>
               </TouchableOpacity>
 
-              {/* Placeholder for symmetry or future button */}
-              <View style={[styles.actionButton, styles.placeholderButton]} />
+              {/* Mental Health Wordle Game */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.wordleButton]}
+                onPress={() => navigation.navigate('WordleScreen')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="grid-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>Mental Wordle</Text>
+                <Text style={styles.actionButtonSubtitle}>Brain health word game</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -432,9 +457,9 @@ export default function StudentDashboard({ navigation }) {
             </View>
             <View style={styles.quickStatCard}>
               <Ionicons name="trending-up-outline" size={20} color="#667eea" />
-              <Text style={styles.quickStatNumber}>
-                {todayMood ? getMoodEmoji(todayMood.moodValue) : '😐'}
-              </Text>
+              <View style={styles.quickStatImageContainer}>
+                {todayMood ? getMoodImageComponent(todayMood.moodValue, styles.quickStatImage) : getMoodImageComponent(0, styles.quickStatImage)}
+              </View>
               <Text style={styles.quickStatLabel}>Today</Text>
             </View>
           </View>
@@ -728,8 +753,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  moodStatusEmoji: {
-    fontSize: 32,
+  moodStatusImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   moodStatusText: {
     fontSize: 16,
@@ -789,6 +816,15 @@ const styles = StyleSheet.create({
   chatbotButton: {
     backgroundColor: '#9C27B0',
   },
+  wordleButton: {
+    backgroundColor: '#FF5722',
+  },
+  meditationButton: {
+    backgroundColor: '#4CAF50',
+  },
+  communityButton: {
+    backgroundColor: '#009688',
+  },
   placeholderButton: {
     backgroundColor: 'transparent',
     shadowOpacity: 0,
@@ -822,8 +858,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFF',
   },
-  moodButtonEmoji: {
-    fontSize: 28,
+  moodButtonImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   actionButtonTitle: {
     fontSize: 16,
@@ -859,6 +897,15 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333',
     marginTop: 8,
+  },
+  quickStatImageContainer: {
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  quickStatImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
   quickStatLabel: {
     fontSize: 12,

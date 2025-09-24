@@ -16,21 +16,44 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 // Simple rule-based chatbot for better reliability
 import { generateChatbotResponse, getEncouragingMessage } from '../utils/chatbotResponses';
+import { 
+  detectConcernLevel, 
+  generateCounselorResponse, 
+  shouldNotifyCounselors 
+} from '../utils/aiConcernDetection';
+import { notifyAllCounselors } from '../services/counselorNotificationService';
+import { auth } from '../firebase';
+// Import test utility for debugging
+import { validateSystemHealth } from '../utils/testAICounselor';
 
 export default function ChatbotScreen({ navigation }) {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewRef = useRef();
+  
+  const user = auth.currentUser;
 
   useEffect(() => {
     // Initialize with welcome message
     setMessages([{
       id: '1',
-      text: "Hello! I'm here to support you with your mental health and well-being. I'm a friendly assistant trained to help students cope with stress, anxiety, and other challenges. Feel free to share what's on your mind, ask questions, or just chat. How are you feeling today?",
+      text: "Hello! I'm here to support you with your mental health and well-being. I'm a trained AI counselor designed to help students navigate stress, anxiety, and emotional challenges. I take your wellbeing seriously, and if I detect that you might need additional support, I'll recommend connecting with our professional counselors. Please feel free to share openly - how are you feeling today?",
       isUser: false,
       timestamp: new Date(),
     }]);
+
+    // Run system health check in development
+    if (__DEV__) {
+      console.log('🔧 AI Counselor Debug Mode - Running health check...');
+      setTimeout(() => {
+        try {
+          validateSystemHealth();
+        } catch (error) {
+          console.error('Health check failed:', error);
+        }
+      }, 1000);
+    }
   }, []);
 
   const sendMessage = async () => {
@@ -49,10 +72,91 @@ export default function ChatbotScreen({ navigation }) {
     setIsLoading(true);
 
     // Simulate a brief thinking delay for better UX
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        // Generate response using rule-based system
-        const responseText = generateChatbotResponse(currentInput);
+        // First, check for concerning content
+        const concernLevel = detectConcernLevel(currentInput);
+        let responseText;
+        
+        if (concernLevel) {
+          console.log('Concern detected:', concernLevel);
+          
+          // Generate appropriate counselor response
+          const counselorResponse = generateCounselorResponse(currentInput, concernLevel);
+          responseText = counselorResponse || generateChatbotResponse(currentInput);
+          
+          // Notify counselors if necessary
+          if (shouldNotifyCounselors(concernLevel)) {
+            console.log('Attempting to notify counselors...');
+            try {
+              // Ensure user info is available
+              if (!user || !user.uid) {
+                throw new Error('User information not available');
+              }
+
+              const userInfo = {
+                id: user.uid,
+                displayName: user.displayName || null,
+                email: user.email || null
+              };
+              
+              console.log('Calling notifyAllCounselors with:', {
+                userId: user.uid,
+                userInfo,
+                concernLevel,
+                messageLength: currentInput.length
+              });
+
+              const notificationResult = await notifyAllCounselors(
+                user.uid, 
+                userInfo, 
+                concernLevel, 
+                currentInput
+              );
+              
+              console.log('Notification result:', notificationResult);
+              
+              if (notificationResult.success) {
+                console.log(`Counselors notified: ${notificationResult.counselorsNotified}`);
+                
+                // Add a follow-up message about counselor notification for high-priority cases
+                if (concernLevel.level === 'emergency' || concernLevel.level === 'high') {
+                  setTimeout(() => {
+                    const notificationMsg = {
+                      id: (Date.now() + 3).toString(),
+                      text: "I want you to know that based on our conversation, I've alerted our professional counselors so they can provide you with additional support. This is because I care about your wellbeing and want to ensure you get the help you deserve.",
+                      isUser: false,
+                      timestamp: new Date(),
+                      isSystemMessage: true
+                    };
+                    setMessages(prev => [...prev, notificationMsg]);
+                  }, 2000);
+                }
+                
+                // Show warning if no counselors were found
+                if (notificationResult.warning) {
+                  console.warn('Counselor notification warning:', notificationResult.warning);
+                }
+              } else {
+                console.error('Failed to notify counselors:', notificationResult.error);
+                // Don't show error to user, just log it
+              }
+            } catch (error) {
+              console.error('Error notifying counselors:', error);
+              console.error('Error details:', {
+                message: error.message,
+                stack: error.stack,
+                user: user ? { uid: user.uid, email: user.email } : 'No user',
+                concernLevel,
+                inputLength: currentInput.length
+              });
+              // Continue with the conversation even if notification fails
+            }
+          }
+        } else {
+          // Generate normal response using rule-based system
+          responseText = generateChatbotResponse(currentInput);
+        }
         
         const botMessage = {
           id: (Date.now() + 1).toString(),
@@ -63,8 +167,8 @@ export default function ChatbotScreen({ navigation }) {
 
         setMessages(prev => [...prev, botMessage]);
         
-        // Occasionally add an encouraging message
-        if (Math.random() < 0.3) {
+        // Add encouraging message for non-concerning conversations
+        if (!concernLevel && Math.random() < 0.25) {
           setTimeout(() => {
             const encouragingMsg = {
               id: (Date.now() + 2).toString(),
@@ -115,7 +219,7 @@ export default function ChatbotScreen({ navigation }) {
           >
             <Ionicons name="arrow-back" size={24} color="#FFF" />
           </TouchableOpacity>
-          <Text style={styles.title}>Mental Health Assistant</Text>
+          <Text style={styles.title}>AI Counselor</Text>
           <View style={styles.placeholder} />
         </View>
 
@@ -140,7 +244,8 @@ export default function ChatbotScreen({ navigation }) {
               >
                 <Text style={[
                   styles.messageText,
-                  message.isUser ? styles.userText : styles.botText
+                  message.isUser ? styles.userText : styles.botText,
+                  message.isSystemMessage && styles.systemMessageText
                 ]}>
                   {message.text}
                 </Text>
@@ -253,6 +358,11 @@ const styles = StyleSheet.create({
   },
   botText: {
     color: '#333',
+  },
+  systemMessageText: {
+    color: '#666',
+    fontStyle: 'italic',
+    fontSize: 14,
   },
   messageTime: {
     fontSize: 10,

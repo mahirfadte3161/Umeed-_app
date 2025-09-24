@@ -19,6 +19,11 @@ import TrustedFriends from './screens/TrustedFriends';
 import NotificationScreen from './screens/NotificationScreen';
 import ChatbotScreen from './screens/ChatbotScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import ConcernAlerts from './screens/ConcernAlerts';
+import WordleScreen from './screens/WordleScreen';
+import MeditationScreen from './screens/MeditationScreen';
+import MoodAnalyticsScreen from './screens/MoodAnalyticsScreen';
+import CommunityGroupsScreen from './screens/CommunityGroupsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -98,12 +103,18 @@ export default function App() {
                   <Stack.Screen name="TrustedFriends" component={TrustedFriends} />
                   <Stack.Screen name="NotificationScreen" component={NotificationScreen} />
                   <Stack.Screen name="ChatbotScreen" component={ChatbotScreen} />
+                  <Stack.Screen name="WordleScreen" component={WordleScreen} />
+                  <Stack.Screen name="MeditationScreen" component={MeditationScreen} />
+                  <Stack.Screen name="MoodAnalyticsScreen" component={MoodAnalyticsScreen} />
+                  <Stack.Screen name="CommunityGroupsScreen" component={CommunityGroupsScreen} />
                   <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
                 </>
               ) : (
                 <>
                   <Stack.Screen name="CounselorDashboard" component={CounselorDashboard} />
                   <Stack.Screen name="MoodGraphs" component={MoodGraphs} />
+                  <Stack.Screen name="CounselorNotifications" component={require('./screens/CounselorNotifications').default} />
+                  <Stack.Screen name="ConcernAlerts" component={ConcernAlerts} />
                   <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
                 </>
               )}

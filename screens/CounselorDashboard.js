@@ -120,6 +120,18 @@ export default function CounselorDashboard({ navigation }) {
                 <Ionicons name="analytics-outline" size={20} color="#FFF" />
               </TouchableOpacity>
               <TouchableOpacity 
+                style={styles.notificationsButton} 
+                onPress={() => navigation.navigate('CounselorNotifications')}
+              >
+                <Ionicons name="notifications-outline" size={20} color="#FFF" />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.concernAlertsButton} 
+                onPress={() => navigation.navigate('ConcernAlerts')}
+              >
+                <Ionicons name="alert-circle-outline" size={20} color="#FFF" />
+              </TouchableOpacity>
+              <TouchableOpacity 
                 style={styles.profileButton} 
                 onPress={() => navigation.navigate('ProfileScreen')}
               >
@@ -216,25 +228,43 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 30,
+    minHeight: 60,
   },
   headerContent: {
     flex: 1,
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
+    flexWrap: 'wrap',
+    maxWidth: '60%',
+    justifyContent: 'flex-end',
   },
   moodInsightsButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 12,
+    padding: 10,
     borderRadius: 50,
+    marginBottom: 4,
+  },
+  notificationsButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 10,
+    borderRadius: 50,
+    marginBottom: 4,
+  },
+  concernAlertsButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 10,
+    borderRadius: 50,
+    marginBottom: 4,
   },
   profileButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 12,
+    padding: 10,
     borderRadius: 50,
+    marginBottom: 4,
   },
   greeting: {
     fontSize: 28,
@@ -248,8 +278,9 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 12,
+    padding: 10,
     borderRadius: 50,
+    marginBottom: 4,
   },
   section: {
     marginBottom: 30,
@@ -280,31 +311,39 @@ const styles = StyleSheet.create({
   },
   appointmentInfo: {
     flex: 1,
+    marginRight: 12,
   },
   appointmentStudent: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333',
     marginBottom: 4,
+    flexWrap: 'wrap',
   },
   appointmentDate: {
     fontSize: 14,
     color: '#666',
     marginBottom: 4,
+    flexWrap: 'wrap',
   },
   appointmentReason: {
     fontSize: 12,
     color: '#666',
+    flexWrap: 'wrap',
+    lineHeight: 16,
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 12,
+    minWidth: 80,
+    alignItems: 'center',
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: 'bold',
     color: '#FFF',
+    textAlign: 'center',
   },
   emptyState: {
     alignItems: 'center',
@@ -331,13 +370,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 8,
+    minWidth: 100,
+    justifyContent: 'center',
   },
   actionButtonText: {
     color: '#FFF',
     fontWeight: '600',
+    fontSize: 14,
   },
   confirmButton: {
     backgroundColor: '#66BB6A',

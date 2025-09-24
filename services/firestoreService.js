@@ -858,3 +858,303 @@ export const createAppointmentWithAvailability = async (appointmentData) => {
   }
 };
 
+// Meditation Session Functions
+export const saveMeditationSession = async (userId, sessionData) => {
+  try {
+    await addDoc(collection(firestore, 'meditationSessions'), {
+      userId,
+      type: sessionData.type,
+      duration: sessionData.duration,
+      technique: sessionData.technique,
+      completedAt: sessionData.completedAt || serverTimestamp(),
+      cyclesCompleted: sessionData.cyclesCompleted || 0,
+      createdAt: serverTimestamp()
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error saving meditation session:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getMeditationStats = async (userId) => {
+  try {
+    const q = query(
+      collection(firestore, 'meditationSessions'),
+      where('userId', '==', userId)
+    );
+    const querySnapshot = await getDocs(q);
+    
+    let totalSessions = 0;
+    let totalMinutes = 0;
+    const sessions = [];
+    
+    querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      totalSessions++;
+      totalMinutes += data.duration || 0;
+      sessions.push({
+        id: doc.id,
+        ...data
+      });
+    });
+
+    // Calculate streak (consecutive days with meditation)
+    const today = new Date();
+    const sortedSessions = sessions
+      .sort((a, b) => (b.completedAt?.toMillis?.() || 0) - (a.completedAt?.toMillis?.() || 0))
+      .map(s => {
+        const date = s.completedAt?.toDate?.() || new Date(s.completedAt);
+        return date.toISOString().split('T')[0]; // YYYY-MM-DD
+      });
+
+    const uniqueDates = [...new Set(sortedSessions)];
+    let streak = 0;
+    let currentDate = new Date(today);
+    
+    for (const dateStr of uniqueDates) {
+      const sessionDate = currentDate.toISOString().split('T')[0];
+      if (dateStr === sessionDate) {
+        streak++;
+        currentDate.setDate(currentDate.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        totalSessions,
+        totalMinutes,
+        streak,
+        sessions
+      }
+    };
+  } catch (error) {
+    console.error('Error getting meditation stats:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Community Group Functions
+export const getCommunityGroups = async () => {
+  try {
+    const querySnapshot = await getDocs(collection(firestore, 'communityGroups'));
+    const groups = [];
+    
+    querySnapshot.forEach((doc) => {
+      groups.push({ id: doc.id, ...doc.data() });
+    });
+
+    // Sort by creation date (newest first)
+    groups.sort((a, b) => {
+      const aTime = a.createdAt?.toMillis?.() || 0;
+      const bTime = b.createdAt?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
+
+    return { success: true, data: groups };
+  } catch (error) {
+    console.error('Error getting community groups:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const createCommunityGroup = async (groupData) => {
+  try {
+    const docRef = await addDoc(collection(firestore, 'communityGroups'), {
+      ...groupData,
+      memberCount: 1, // Creator is first member
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    // Add creator as first member
+    await addDoc(collection(firestore, 'groupMemberships'), {
+      groupId: docRef.id,
+      userId: groupData.creatorId,
+      userEmail: groupData.creatorEmail,
+      userName: groupData.creatorName,
+      role: 'admin',
+      joinedAt: serverTimestamp()
+    });
+
+    return { success: true, id: docRef.id };
+  } catch (error) {
+    console.error('Error creating community group:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const joinCommunityGroup = async (userId, groupId) => {
+  try {
+    // Check if user is already a member
+    const membershipQuery = query(
+      collection(firestore, 'groupMemberships'),
+      where('groupId', '==', groupId),
+      where('userId', '==', userId)
+    );
+    
+    const existingMembership = await getDocs(membershipQuery);
+    if (!existingMembership.empty) {
+      return { success: false, error: 'You are already a member of this group' };
+    }
+
+    // Get user profile
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile.success) {
+      return { success: false, error: 'User profile not found' };
+    }
+
+    // Add membership
+    await addDoc(collection(firestore, 'groupMemberships'), {
+      groupId,
+      userId,
+      userEmail: userProfile.data.email,
+      userName: userProfile.data.displayName,
+      role: 'member',
+      joinedAt: serverTimestamp()
+    });
+
+    // Update group member count
+    const groupRef = doc(firestore, 'communityGroups', groupId);
+    const groupDoc = await getDoc(groupRef);
+    if (groupDoc.exists()) {
+      const currentCount = groupDoc.data().memberCount || 0;
+      await updateDoc(groupRef, {
+        memberCount: currentCount + 1,
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error joining community group:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const leaveCommunityGroup = async (userId, groupId) => {
+  try {
+    // Find user's membership
+    const membershipQuery = query(
+      collection(firestore, 'groupMemberships'),
+      where('groupId', '==', groupId),
+      where('userId', '==', userId)
+    );
+    
+    const membershipDocs = await getDocs(membershipQuery);
+    if (membershipDocs.empty) {
+      return { success: false, error: 'You are not a member of this group' };
+    }
+
+    // Remove membership
+    membershipDocs.forEach(async (membershipDoc) => {
+      await membershipDoc.ref.delete();
+    });
+
+    // Update group member count
+    const groupRef = doc(firestore, 'communityGroups', groupId);
+    const groupDoc = await getDoc(groupRef);
+    if (groupDoc.exists()) {
+      const currentCount = groupDoc.data().memberCount || 0;
+      await updateDoc(groupRef, {
+        memberCount: Math.max(0, currentCount - 1),
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error leaving community group:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getUserGroupMemberships = async (userId) => {
+  try {
+    const membershipQuery = query(
+      collection(firestore, 'groupMemberships'),
+      where('userId', '==', userId)
+    );
+    
+    const membershipDocs = await getDocs(membershipQuery);
+    const groupIds = [];
+    
+    membershipDocs.forEach((doc) => {
+      groupIds.push(doc.data().groupId);
+    });
+
+    if (groupIds.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Get group details for each membership
+    const groups = [];
+    for (const groupId of groupIds) {
+      const groupDoc = await getDoc(doc(firestore, 'communityGroups', groupId));
+      if (groupDoc.exists()) {
+        groups.push({
+          id: groupDoc.id,
+          ...groupDoc.data()
+        });
+      }
+    }
+
+    return { success: true, data: groups };
+  } catch (error) {
+    console.error('Error getting user group memberships:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getGroupPosts = async (groupId) => {
+  try {
+    const q = query(
+      collection(firestore, 'groupPosts'),
+      where('groupId', '==', groupId)
+    );
+    
+    const querySnapshot = await getDocs(q);
+    const posts = [];
+    
+    querySnapshot.forEach((doc) => {
+      posts.push({ id: doc.id, ...doc.data() });
+    });
+
+    // Sort by creation date (newest first)
+    posts.sort((a, b) => {
+      const aTime = a.createdAt?.toMillis?.() || 0;
+      const bTime = b.createdAt?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
+
+    return { success: true, data: posts };
+  } catch (error) {
+    console.error('Error getting group posts:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const addGroupPost = async (groupId, postData) => {
+  try {
+    await addDoc(collection(firestore, 'groupPosts'), {
+      groupId,
+      text: postData.text,
+      authorId: postData.authorId,
+      authorName: postData.authorName,
+      authorEmail: postData.authorEmail,
+      likes: 0,
+      comments: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error adding group post:', error);
+    return { success: false, error: error.message };
+  }
+};
+

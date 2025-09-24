@@ -20,7 +20,7 @@ export default function MoodSelector({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [todayMood, setTodayMood] = useState(null);
   const [checkingToday, setCheckingToday] = useState(true);
-  const [useImages, setUseImages] = useState(true); // Toggle between images and emojis
+  const [useImages, setUseImages] = useState(true); // Always use face images
 
   const user = auth.currentUser;
 
@@ -104,16 +104,7 @@ export default function MoodSelector({ navigation }) {
             <Ionicons name="arrow-back" size={24} color="#FFF" />
           </TouchableOpacity>
           <Text style={styles.title}>How are you feeling today?</Text>
-          <TouchableOpacity 
-            style={styles.toggleButton} 
-            onPress={() => setUseImages(!useImages)}
-          >
-            <Ionicons 
-              name={useImages ? "happy-outline" : "image-outline"} 
-              size={24} 
-              color="#FFF" 
-            />
-          </TouchableOpacity>
+          <View style={styles.placeholder} />
         </View>
 
         <View style={styles.content}>
@@ -121,15 +112,11 @@ export default function MoodSelector({ navigation }) {
             <View style={styles.todayMoodContainer}>
               <Text style={styles.todayMoodTitle}>Today's Mood</Text>
               <View style={styles.todayMoodDisplay}>
-                {useImages ? (
-                  <Image 
-                    source={MOOD_DATA.find(m => m.value === todayMood.moodValue)?.image}
-                    style={styles.todayMoodImage}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <Text style={styles.todayMoodEmoji}>{getMoodEmoji(todayMood.moodValue)}</Text>
-                )}
+                <Image 
+                  source={MOOD_DATA.find(m => m.value === todayMood.moodValue)?.image}
+                  style={styles.todayMoodImage}
+                  resizeMode="contain"
+                />
                 <Text style={styles.todayMoodLabel}>{getMoodLabel(todayMood.moodValue)}</Text>
               </View>
               <Text style={styles.updateText}>Tap below to update your mood</Text>
@@ -148,18 +135,14 @@ export default function MoodSelector({ navigation }) {
                 onPress={() => handleMoodSelect(mood.value)}
                 disabled={loading}
               >
-                {useImages ? (
-                  <Image 
-                    source={mood.image}
-                    style={[
-                      styles.moodImage,
-                      selectedMood === mood.value && styles.selectedMoodImage
-                    ]}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <Text style={styles.moodEmoji}>{mood.emoji}</Text>
-                )}
+                <Image 
+                  source={mood.image}
+                  style={[
+                    styles.moodImage,
+                    selectedMood === mood.value && styles.selectedMoodImage
+                  ]}
+                  resizeMode="contain"
+                />
                 <Text style={[styles.moodLabel, { color: mood.color }]}>
                   {mood.label}
                 </Text>
@@ -218,10 +201,9 @@ const styles = StyleSheet.create({
     color: '#FFF',
     textAlign: 'center',
   },
-  toggleButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    padding: 12,
-    borderRadius: 50,
+  placeholder: {
+    width: 36,
+    height: 36,
   },
   content: {
     flex: 1,

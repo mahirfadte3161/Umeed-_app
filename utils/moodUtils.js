@@ -1,4 +1,6 @@
 // Mood utility functions and data for consistent mood display across the app
+import React from 'react';
+import { Image } from 'react-native';
 
 export const MOOD_DATA = [
   { 
@@ -66,6 +68,23 @@ export const getMoodColor = (value) => {
 // Get mood image by value
 export const getMoodImage = (value) => {
   return getMoodData(value).image;
+};
+
+// Get mood image component (React Native Image) by value
+export const getMoodImageComponent = (value, style = {}) => {
+  const defaultStyle = {
+    width: 80,        // smaller width
+    height: 68,       // smaller height
+    borderRadius: 54, // half of width/height for a circle
+  };
+  
+  return (
+    <Image 
+      source={getMoodImage(value)}
+      style={[defaultStyle, style]}
+      resizeMode="contain"
+    />
+  );
 };
 
 // Get mood description by value

@@ -13,16 +13,11 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { getAllStudentMoods } from '../services/firestoreService';
+import { MOOD_DATA, getMoodImageComponent } from '../utils/moodUtils';
 
 const { width } = Dimensions.get('window');
 
-const MOOD_CONFIG = {
-  '-2': { emoji: '😭', label: 'Very Sad', color: '#FF4444' },
-  '-1': { emoji: '😢', label: 'Sad', color: '#FF8A44' },
-  '0': { emoji: '😐', label: 'Neutral', color: '#FFC107' },
-  '1': { emoji: '😊', label: 'Happy', color: '#8BC34A' },
-  '2': { emoji: '😄', label: 'Very Happy', color: '#4CAF50' },
-};
+// Using MOOD_DATA from utils instead
 
 export default function MoodGraphs({ navigation }) {
   const [allStudentMoods, setAllStudentMoods] = useState({});
@@ -113,9 +108,7 @@ export default function MoodGraphs({ navigation }) {
             <Text style={styles.summaryLabel}>Total Entries</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryEmoji}>
-              {MOOD_CONFIG[Math.round(stats.averageMood).toString()]?.emoji || '😐'}
-            </Text>
+            {getMoodImageComponent(Math.round(stats.averageMood), styles.summaryImage)}
             <Text style={styles.summaryLabel}>Average Mood</Text>
           </View>
         </View>
@@ -128,12 +121,10 @@ export default function MoodGraphs({ navigation }) {
               const percentage = stats.totalEntries > 0 ? (count / stats.totalEntries) * 100 : 0;
               return (
                 <View key={moodValue} style={styles.distributionItem}>
-                  <Text style={styles.distributionEmoji}>
-                    {MOOD_CONFIG[moodValue].emoji}
-                  </Text>
+                  {getMoodImageComponent(parseInt(moodValue), styles.distributionImage)}
                   <View style={styles.distributionInfo}>
                     <Text style={styles.distributionLabel}>
-                      {MOOD_CONFIG[moodValue].label}
+                      {MOOD_DATA.find(m => m.value === parseInt(moodValue))?.label || 'Neutral'}
                     </Text>
                     <View style={styles.distributionBar}>
                       <View
@@ -141,7 +132,7 @@ export default function MoodGraphs({ navigation }) {
                           styles.distributionFill,
                           {
                             width: `${percentage}%`,
-                            backgroundColor: MOOD_CONFIG[moodValue].color,
+                            backgroundColor: MOOD_DATA.find(m => m.value === parseInt(moodValue))?.color || '#FFC107',
                           },
                         ]}
                       />
@@ -170,13 +161,11 @@ export default function MoodGraphs({ navigation }) {
           <View style={styles.studentInfo}>
             <Text style={styles.studentName}>Student {studentId.slice(-6)}</Text>
             <Text style={styles.studentStats}>
-              {stats.totalEntries} entries • Avg: {MOOD_CONFIG[Math.round(stats.averageMood).toString()]?.emoji}
+              {stats.totalEntries} entries • Avg: {MOOD_DATA.find(m => m.value === Math.round(stats.averageMood))?.label || 'Neutral'}
             </Text>
           </View>
           <View style={styles.latestMood}>
-            <Text style={styles.latestMoodEmoji}>
-              {MOOD_CONFIG[stats.latestMood.moodValue].emoji}
-            </Text>
+            {getMoodImageComponent(stats.latestMood.moodValue, styles.latestMoodImage)}
             <Text style={styles.latestMoodDate}>
               {formatDate(stats.latestMood.date)}
             </Text>
@@ -191,7 +180,7 @@ export default function MoodGraphs({ navigation }) {
                 style={[
                   styles.miniDataPoint,
                   {
-                    backgroundColor: MOOD_CONFIG[mood.moodValue].color,
+                    backgroundColor: MOOD_DATA.find(m => m.value === mood.moodValue)?.color || '#FFC107',
                     height: ((mood.moodValue + 2) / 4) * 30 + 10, // Scale height
                   },
                 ]}
@@ -446,8 +435,10 @@ const styles = StyleSheet.create({
     color: '#667eea',
     marginBottom: 4,
   },
-  summaryEmoji: {
-    fontSize: 24,
+  summaryImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     marginBottom: 4,
   },
   summaryLabel: {
@@ -481,10 +472,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  distributionEmoji: {
-    fontSize: 18,
-    width: 25,
-    textAlign: 'center',
+  distributionImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
   distributionInfo: {
     flex: 1,
@@ -555,8 +546,10 @@ const styles = StyleSheet.create({
   latestMood: {
     alignItems: 'center',
   },
-  latestMoodEmoji: {
-    fontSize: 24,
+  latestMoodImage: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     marginBottom: 2,
   },
   latestMoodDate: {
