@@ -7,25 +7,20 @@ import {
   SafeAreaView,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../firebase';
 import { saveDailyMood, getTodayMood } from '../services/firestoreService';
-
-const MOODS = [
-  { value: -2, emoji: '😭', label: 'Very Sad', color: '#FF4444' },
-  { value: -1, emoji: '😢', label: 'Sad', color: '#FF8A44' },
-  { value: 0, emoji: '😐', label: 'Neutral', color: '#FFC107' },
-  { value: 1, emoji: '😊', label: 'Happy', color: '#8BC34A' },
-  { value: 2, emoji: '😄', label: 'Very Happy', color: '#4CAF50' },
-];
+import { MOOD_DATA, getMoodEmoji, getMoodLabel } from '../utils/moodUtils';
 
 export default function MoodSelector({ navigation }) {
   const [selectedMood, setSelectedMood] = useState(null);
   const [loading, setLoading] = useState(false);
   const [todayMood, setTodayMood] = useState(null);
   const [checkingToday, setCheckingToday] = useState(true);
+  const [useImages, setUseImages] = useState(true); // Toggle between images and emojis
 
   const user = auth.currentUser;
 
@@ -57,7 +52,7 @@ export default function MoodSelector({ navigation }) {
       const result = await saveDailyMood(user.uid, moodValue);
       
       if (result.success) {
-        const selectedMoodData = MOODS.find(m => m.value === moodValue);
+        const selectedMoodData = MOOD_DATA.find(m => m.value === moodValue);
         Alert.alert(
           'Mood Saved! 🎉',
           `Thanks for sharing! You're feeling ${selectedMoodData.label.toLowerCase()} today.`,
@@ -83,13 +78,7 @@ export default function MoodSelector({ navigation }) {
     }
   };
 
-  const getMoodEmoji = (value) => {
-    return MOODS.find(m => m.value === value)?.emoji || '😐';
-  };
-
-  const getMoodLabel = (value) => {
-    return MOODS.find(m => m.value === value)?.label || 'Neutral';
-  };
+  // Using imported utility functions from moodUtils
 
   if (checkingToday) {
     return (
@@ -115,7 +104,16 @@ export default function MoodSelector({ navigation }) {
             <Ionicons name="arrow-back" size={24} color="#FFF" />
           </TouchableOpacity>
           <Text style={styles.title}>How are you feeling today?</Text>
-          <View style={styles.placeholder} />
+          <TouchableOpacity 
+            style={styles.toggleButton} 
+            onPress={() => setUseImages(!useImages)}
+          >
+            <Ionicons 
+              name={useImages ? "happy-outline" : "image-outline"} 
+              size={24} 
+              color="#FFF" 
+            />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.content}>
@@ -123,7 +121,15 @@ export default function MoodSelector({ navigation }) {
             <View style={styles.todayMoodContainer}>
               <Text style={styles.todayMoodTitle}>Today's Mood</Text>
               <View style={styles.todayMoodDisplay}>
-                <Text style={styles.todayMoodEmoji}>{getMoodEmoji(todayMood.moodValue)}</Text>
+                {useImages ? (
+                  <Image 
+                    source={MOOD_DATA.find(m => m.value === todayMood.moodValue)?.image}
+                    style={styles.todayMoodImage}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Text style={styles.todayMoodEmoji}>{getMoodEmoji(todayMood.moodValue)}</Text>
+                )}
                 <Text style={styles.todayMoodLabel}>{getMoodLabel(todayMood.moodValue)}</Text>
               </View>
               <Text style={styles.updateText}>Tap below to update your mood</Text>
@@ -131,7 +137,7 @@ export default function MoodSelector({ navigation }) {
           )}
 
           <View style={styles.moodsContainer}>
-            {MOODS.map((mood) => (
+            {MOOD_DATA.map((mood) => (
               <TouchableOpacity
                 key={mood.value}
                 style={[
@@ -142,7 +148,18 @@ export default function MoodSelector({ navigation }) {
                 onPress={() => handleMoodSelect(mood.value)}
                 disabled={loading}
               >
-                <Text style={styles.moodEmoji}>{mood.emoji}</Text>
+                {useImages ? (
+                  <Image 
+                    source={mood.image}
+                    style={[
+                      styles.moodImage,
+                      selectedMood === mood.value && styles.selectedMoodImage
+                    ]}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Text style={styles.moodEmoji}>{mood.emoji}</Text>
+                )}
                 <Text style={[styles.moodLabel, { color: mood.color }]}>
                   {mood.label}
                 </Text>
@@ -201,8 +218,10 @@ const styles = StyleSheet.create({
     color: '#FFF',
     textAlign: 'center',
   },
-  placeholder: {
-    width: 48,
+  toggleButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 12,
+    borderRadius: 50,
   },
   content: {
     flex: 1,
@@ -227,6 +246,19 @@ const styles = StyleSheet.create({
   todayMoodEmoji: {
     fontSize: 60,
     marginBottom: 8,
+  },
+  todayMoodImage: {
+    width: 80,
+    height: 80,
+    marginBottom: 8,
+    borderRadius: 40,
+    backgroundColor: 'transparent',
+    // Remove background effect
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
   },
   todayMoodLabel: {
     fontSize: 18,
@@ -269,6 +301,26 @@ const styles = StyleSheet.create({
   moodEmoji: {
     fontSize: 40,
     marginBottom: 8,
+  },
+  moodImage: {
+    width: 50,
+    height: 50,
+    marginBottom: 8,
+    borderRadius: 25,
+    backgroundColor: 'transparent',
+    // Background removal styling
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  selectedMoodImage: {
+    borderColor: '#FFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    transform: [{ scale: 1.1 }],
   },
   moodLabel: {
     fontSize: 12,
