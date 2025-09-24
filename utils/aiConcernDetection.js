@@ -14,14 +14,28 @@ export const CONCERN_INDICATORS = {
     keywords: [
       'suicide', 'kill myself', 'end it all', 'want to die', 'better off dead',
       'hurt myself', 'self harm', 'cut myself', 'overdose', 'jump off',
-      'hang myself', 'not worth living', 'everyone would be better without me'
+      'hang myself', 'not worth living', 'everyone would be better without me',
+      'die', 'death', 'dead', 'sceudie', 'killing', 'ending', 'finish myself',
+      'cant take it', 'give up living', 'dont want to live', 'tired of living',
+      'life is pointless', 'no reason to live', 'rather be dead', 'wish i was dead'
     ],
     phrases: [
       'i want to die',
-      'i should kill myself',
+      'i should kill myself', 
       'no point in living',
       'end my life',
-      'harm myself'
+      'harm myself',
+      'i should die',
+      'i want to be dead',
+      'life is not worth it',
+      'i cant go on',
+      'i give up on life',
+      'i hate being alive',
+      'world would be better without me',
+      'planning to die',
+      'thinking about suicide',
+      'ways to die',
+      'how to kill myself'
     ]
   },
 
