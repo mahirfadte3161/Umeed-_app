@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../firebase';
 import { sendEmergencyAlert, getTrustedFriends } from '../services/firestoreService';
 
-export default function EmergencyButton({ style }) {
+export default function EmergencyButton({ style, onAddFriends, onContactCounselor, refreshTrigger }) {
   const [loading, setLoading] = useState(false);
   const [trustedFriendsCount, setTrustedFriendsCount] = useState(0);
   const [pulseAnim] = useState(new Animated.Value(1));
@@ -24,11 +24,22 @@ export default function EmergencyButton({ style }) {
     startPulseAnimation();
   }, []);
 
+  // Re-check trusted friends when refreshTrigger changes
+  useEffect(() => {
+    if (refreshTrigger) {
+      checkTrustedFriends();
+    }
+  }, [refreshTrigger]);
+
   const checkTrustedFriends = async () => {
     try {
       const result = await getTrustedFriends(user.uid);
+      console.log('EmergencyButton: getTrustedFriends result:', result);
       if (result.success) {
+        console.log('EmergencyButton: Setting trusted friends count to:', result.data.length);
         setTrustedFriendsCount(result.data.length);
+      } else {
+        console.warn('EmergencyButton: Failed to get trusted friends:', result.error);
       }
     } catch (error) {
       console.error('Error checking trusted friends:', error);
@@ -53,6 +64,7 @@ export default function EmergencyButton({ style }) {
   };
 
   const handleEmergencyPress = () => {
+    console.log('EmergencyButton: handleEmergencyPress called, trustedFriendsCount:', trustedFriendsCount);
     if (trustedFriendsCount === 0) {
       Alert.alert(
         'No Trusted Friends',
@@ -61,10 +73,7 @@ export default function EmergencyButton({ style }) {
           { text: 'Later', style: 'cancel' },
           { 
             text: 'Add Friends', 
-            onPress: () => {
-              // This would be handled by the parent component (StudentDashboard)
-              // by passing a navigation callback
-            }
+            onPress: onAddFriends
           }
         ]
       );
@@ -89,10 +98,12 @@ export default function EmergencyButton({ style }) {
   };
 
   const sendAlert = async () => {
+    console.log('EmergencyButton: sendAlert called');
     setLoading(true);
     
     try {
       const result = await sendEmergencyAlert(user.uid);
+      console.log('EmergencyButton: sendEmergencyAlert result:', result);
       
       if (result.success) {
         Alert.alert(
@@ -116,10 +127,7 @@ export default function EmergencyButton({ style }) {
             { text: 'OK' },
             { 
               text: 'Contact Counselor', 
-              onPress: () => {
-                // This could trigger navigation to counselor booking
-                // Would be handled by parent component
-              }
+              onPress: onContactCounselor
             }
           ]
         );
@@ -133,9 +141,7 @@ export default function EmergencyButton({ style }) {
           { text: 'OK' },
           { 
             text: 'Contact Counselor', 
-            onPress: () => {
-              // This could trigger navigation to counselor booking
-            }
+            onPress: onContactCounselor
           }
         ]
       );

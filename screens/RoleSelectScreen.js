@@ -33,6 +33,10 @@ export default function RoleSelectScreen({ onRoleSelected }) {
         role: role,
         uid: user.uid,
         profileComplete: true,
+        // Set default values for new fields (for users who signed up before these fields existed)
+        username: displayName,
+        phoneNumber: '',
+        rollNumber: '',
         // Role-specific fields
         ...(role === 'student' && {
           university: '',
@@ -82,12 +86,6 @@ export default function RoleSelectScreen({ onRoleSelected }) {
       description: 'Access mental health support, book counseling sessions, and track your wellness journey.',
       icon: 'school-outline',
       gradient: ['#FF6B9D', '#C44569'],
-      benefits: [
-        'Book counseling appointments',
-        'Track your mental health progress',
-        'Access wellness resources',
-        'Connect with qualified counselors'
-      ]
     },
     {
       key: 'counselor',
@@ -96,12 +94,6 @@ export default function RoleSelectScreen({ onRoleSelected }) {
       description: 'Provide professional mental health support and manage your counseling practice.',
       icon: 'people-outline',
       gradient: ['#4ECDC4', '#44A08D'],
-      benefits: [
-        'Manage your appointment schedule',
-        'Connect with students',
-        'Track session history',
-        'Provide professional support'
-      ]
     }
   ];
 
@@ -121,7 +113,7 @@ export default function RoleSelectScreen({ onRoleSelected }) {
             <Text style={styles.subtitle}>Choose your role to get started</Text>
           </View>
 
-          {/* Role Cards */}
+          {/* Role Cards - Simplified */}
           <View style={styles.roleContainer}>
             {roles.map((role) => (
               <TouchableOpacity
@@ -137,34 +129,20 @@ export default function RoleSelectScreen({ onRoleSelected }) {
                 >
                   <View style={styles.roleHeader}>
                     <View style={styles.roleIconContainer}>
-                      <Ionicons name={role.icon} size={32} color="#FFF" />
+                      <Ionicons name={role.icon} size={24} color="#FFF" />
                     </View>
                     <View style={styles.roleInfo}>
                       <Text style={styles.roleTitle}>{role.title}</Text>
                       <Text style={styles.roleSubtitle}>{role.subtitle}</Text>
                     </View>
-                    {loading && selectedRole === role.key && (
+                    {loading && selectedRole === role.key ? (
                       <ActivityIndicator color="#FFF" size="small" />
+                    ) : (
+                      <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.8)" />
                     )}
                   </View>
                   
                   <Text style={styles.roleDescription}>{role.description}</Text>
-                  
-                  <View style={styles.benefitsContainer}>
-                    {role.benefits.map((benefit, index) => (
-                      <View key={index} style={styles.benefitItem}>
-                        <Ionicons name="checkmark-circle" size={16} color="#FFF" />
-                        <Text style={styles.benefitText}>{benefit}</Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  <View style={styles.selectButton}>
-                    <Text style={styles.selectButtonText}>
-                      {loading && selectedRole === role.key ? 'Setting up...' : `Select ${role.title}`}
-                    </Text>
-                    <Ionicons name="arrow-forward" size={16} color="#FFF" />
-                  </View>
                 </LinearGradient>
               </TouchableOpacity>
             ))}
@@ -221,82 +199,54 @@ const styles = StyleSheet.create({
   },
   roleContainer: {
     flex: 1,
-    gap: 20,
+    gap: 16,
+    justifyContent: 'center',
   },
   roleCard: {
-    borderRadius: 20,
+    borderRadius: 16,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 6,
+    maxHeight: 140, // Limit card height
   },
   roleGradient: {
-    padding: 24,
+    padding: 20,
   },
   roleHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   roleIconContainer: {
-    width: 60,
-    height: 60,
+    width: 44,
+    height: 44,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 30,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
+    marginRight: 12,
   },
   roleInfo: {
     flex: 1,
   },
   roleTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#FFF',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   roleSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: 'rgba(255, 255, 255, 0.8)',
   },
   roleDescription: {
-    fontSize: 15,
-    color: 'rgba(255, 255, 255, 0.9)',
-    lineHeight: 22,
-    marginBottom: 20,
-  },
-  benefitsContainer: {
-    marginBottom: 24,
-  },
-  benefitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  benefitText: {
     fontSize: 14,
     color: 'rgba(255, 255, 255, 0.9)',
-    marginLeft: 8,
-    flex: 1,
-  },
-  selectButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 25,
-    marginTop: 8,
-  },
-  selectButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFF',
-    marginRight: 8,
+    lineHeight: 20,
+    marginBottom: 0,
   },
   footer: {
     alignItems: 'center',

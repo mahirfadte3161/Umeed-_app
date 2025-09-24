@@ -21,13 +21,15 @@ export default function SignUpScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [username, setUsername] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [rollNumber, setRollNumber] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const writeUserData = async (userId, name, email) => {
+  const writeUserData = async (userId, userData) => {
     try {
       await setDoc(doc(firestore, 'users', userId), {
-        username: name,
-        email: email,
+        ...userData,
         createdAt: new Date().toISOString(),
         lastLogin: new Date().toISOString()
       });
@@ -37,7 +39,7 @@ export default function SignUpScreen({ navigation }) {
   };
 
   const handleSignUp = async () => {
-    if (!email || !password || !confirmPassword) {
+    if (!email || !password || !confirmPassword || !username || !phoneNumber || !rollNumber) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
@@ -57,14 +59,17 @@ export default function SignUpScreen({ navigation }) {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
       // Write user data to Firestore
-      await writeUserData(
-        userCredential.user.uid, 
-        email.split('@')[0], // Use email prefix as username
-        email
-      );
+      const userData = {
+        username: username.trim(),
+        email: email,
+        phoneNumber: phoneNumber.trim(),
+        rollNumber: rollNumber.trim(),
+        displayName: username.trim(),
+      };
+      await writeUserData(userCredential.user.uid, userData);
       
       Alert.alert('Success', 'Account created successfully!');
-      navigation.navigate('SignIn');
+      // Navigation will happen automatically when auth state changes
     } catch (error) {
       Alert.alert('Sign Up Error', error.message);
     } finally {
@@ -96,6 +101,19 @@ export default function SignUpScreen({ navigation }) {
             <View style={styles.card}>
               <View style={styles.inputContainer}>
                 <View style={styles.inputWrapper}>
+                  <Ionicons name="person-outline" size={20} color="#667eea" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Username"
+                    placeholderTextColor="#999"
+                    value={username}
+                    onChangeText={setUsername}
+                    autoCapitalize="words"
+                    autoComplete="name"
+                  />
+                </View>
+
+                <View style={styles.inputWrapper}>
                   <Ionicons name="mail-outline" size={20} color="#667eea" style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
@@ -106,6 +124,31 @@ export default function SignUpScreen({ navigation }) {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoComplete="email"
+                  />
+                </View>
+
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="call-outline" size={20} color="#667eea" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Phone number"
+                    placeholderTextColor="#999"
+                    value={phoneNumber}
+                    onChangeText={setPhoneNumber}
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                  />
+                </View>
+
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="id-card-outline" size={20} color="#667eea" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Roll number"
+                    placeholderTextColor="#999"
+                    value={rollNumber}
+                    onChangeText={setRollNumber}
+                    autoCapitalize="characters"
                   />
                 </View>
 

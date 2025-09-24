@@ -11,17 +11,20 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { auth } from '../firebase';
 import { 
   getCounselors, 
-  createAppointment, 
   getStudentAppointments,
   getTodayMood,
   getTrustedFriends,
-  getNotifications
+  getNotifications,
+  getAvailableTimeSlotsSimple,
+  createAppointmentWithAvailability
 } from '../services/firestoreService';
 import EmergencyButton from '../components/EmergencyButton';
 
@@ -33,9 +36,14 @@ export default function StudentDashboard({ navigation }) {
   const [bookingModal, setBookingModal] = useState(false);
   const [selectedCounselor, setSelectedCounselor] = useState(null);
   const [appointmentReason, setAppointmentReason] = useState('');
-  const [appointmentDate, setAppointmentDate] = useState('');
-  const [appointmentTime, setAppointmentTime] = useState('');
+  const [appointmentDate, setAppointmentDate] = useState(new Date());
+  const [appointmentTime, setAppointmentTime] = useState(new Date());
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState(null);
+  const [loadingSlotsDate, setLoadingSlotsDate] = useState('');
   const [todayMood, setTodayMood] = useState(null);
   const [trustedFriends, setTrustedFriends] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -68,8 +76,10 @@ export default function StudentDashboard({ navigation }) {
       }
 
       if (trustedFriendsResult.success) {
+        console.log('StudentDashboard: Loaded trusted friends:', trustedFriendsResult.data.length);
         setTrustedFriends(trustedFriendsResult.data);
       } else {
+        console.warn('StudentDashboard: Failed to load trusted friends:', trustedFriendsResult.error);
         setTrustedFriends([]);
       }
 
@@ -99,37 +109,81 @@ export default function StudentDashboard({ navigation }) {
   const handleBookAppointment = (counselor) => {
     setSelectedCounselor(counselor);
     setAppointmentReason('');
-    setAppointmentDate('');
-    setAppointmentTime('');
+    const today = new Date();
+    setAppointmentDate(today);
+    setAppointmentTime(new Date());
+    setAvailableSlots([]);
+    setSelectedTimeSlot(null);
+    setLoadingSlotsDate('');
     setBookingModal(true);
+    
+    // Auto-load available slots for today
+    setTimeout(() => {
+      loadAvailableSlots(counselor.id, today);
+    }, 100);
+  };
+
+  // Load available time slots when date changes (simplified)
+  const loadAvailableSlots = async (counselorId, date) => {
+    const dateString = date.toISOString().split('T')[0]; // YYYY-MM-DD format
+    
+    if (loadingSlotsDate === dateString) {
+      return; // Already loading this date
+    }
+    
+    setLoadingSlotsDate(dateString);
+    
+    try {
+      const result = await getAvailableTimeSlotsSimple(counselorId, dateString);
+      if (result.success) {
+        setAvailableSlots(result.data);
+      } else {
+        setAvailableSlots([]);
+        console.warn('Failed to load time slots:', result.error);
+      }
+    } catch (error) {
+      setAvailableSlots([]);
+      console.warn('Error loading time slots:', error);
+    } finally {
+      setLoadingSlotsDate('');
+    }
   };
 
   const submitAppointment = async () => {
-    if (!appointmentReason.trim() || !appointmentDate || !appointmentTime) {
-      Alert.alert('Missing Information', 'Please fill in all fields');
+    if (!appointmentReason.trim()) {
+      Alert.alert('Missing Information', 'Please provide a reason for the appointment');
+      return;
+    }
+
+    if (!selectedTimeSlot) {
+      Alert.alert('Missing Information', 'Please select a time slot');
       return;
     }
 
     setBookingLoading(true);
     
     try {
+      // Create the appointment date with selected date and time slot
+      const appointmentDateTime = new Date(appointmentDate);
+      appointmentDateTime.setHours(selectedTimeSlot.hour, 0, 0, 0);
+
       const appointmentData = {
         studentId: user.uid,
         counselorId: selectedCounselor.id,
         reason: appointmentReason.trim(),
-        appointmentDate: new Date(`${appointmentDate}T${appointmentTime}`),
+        appointmentDate: appointmentDateTime,
         studentEmail: user.email,
         counselorEmail: selectedCounselor.email,
         studentName: displayName,
         counselorName: selectedCounselor.displayName,
       };
 
-      const result = await createAppointment(appointmentData);
+      const result = await createAppointmentWithAvailability(appointmentData);
       
       if (result.success) {
         Alert.alert(
           'Appointment Booked!', 
-          `Your appointment with ${selectedCounselor.displayName} has been scheduled. They will contact you soon.`,
+          `Your appointment with ${selectedCounselor.displayName} has been scheduled for ${appointmentDate.toDateString()} at ${selectedTimeSlot.time}. They will contact you soon.`,
           [
             {
               text: 'OK',
@@ -239,6 +293,12 @@ export default function StudentDashboard({ navigation }) {
                   </View>
                 )}
               </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.profileButton} 
+                onPress={() => navigation.navigate('ProfileScreen')}
+              >
+                <Ionicons name="person-outline" size={24} color="#FFF" />
+              </TouchableOpacity>
               <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
                 <Ionicons name="log-out-outline" size={24} color="#FFF" />
               </TouchableOpacity>
@@ -329,6 +389,23 @@ export default function StudentDashboard({ navigation }) {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            <View style={styles.actionButtonsRow}>
+              {/* AI Chatbot Button */}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.chatbotButton]}
+                onPress={() => navigation.navigate('ChatbotScreen')}
+              >
+                <View style={styles.actionButtonIcon}>
+                  <Ionicons name="chatbubbles-outline" size={32} color="#FFF" />
+                </View>
+                <Text style={styles.actionButtonTitle}>AI Assistant</Text>
+                <Text style={styles.actionButtonSubtitle}>Chat about your feelings</Text>
+              </TouchableOpacity>
+
+              {/* Placeholder for symmetry or future button */}
+              <View style={[styles.actionButton, styles.placeholderButton]} />
+            </View>
           </View>
 
           {/* Emergency Button */}
@@ -337,6 +414,7 @@ export default function StudentDashboard({ navigation }) {
             <EmergencyButton 
               onAddFriends={() => navigation.navigate('TrustedFriends')}
               onContactCounselor={() => setBookingModal(true)}
+              refreshTrigger={trustedFriends.length}
             />
           </View>
 
@@ -449,23 +527,86 @@ export default function StudentDashboard({ navigation }) {
                   </View>
 
                   <View style={styles.inputContainer}>
-                    <Text style={styles.inputLabel}>Preferred Date</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="YYYY-MM-DD"
-                      value={appointmentDate}
-                      onChangeText={setAppointmentDate}
-                    />
+                    <Text style={styles.inputLabel}>Appointment Date</Text>
+                    <TouchableOpacity 
+                      style={styles.datePickerButton}
+                      onPress={() => setShowDatePicker(true)}
+                    >
+                      <Text style={styles.datePickerText}>
+                        {appointmentDate.toDateString()}
+                      </Text>
+                      <Ionicons name="calendar-outline" size={20} color="#667eea" />
+                    </TouchableOpacity>
+                    {showDatePicker && (
+                      <DateTimePicker
+                        value={appointmentDate}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        minimumDate={new Date()}
+                        onChange={(event, selectedDate) => {
+                          setShowDatePicker(false);
+                          if (selectedDate) {
+                            setAppointmentDate(selectedDate);
+                            setSelectedTimeSlot(null); // Reset selected time slot
+                            // Load available slots for the new date
+                            if (selectedCounselor) {
+                              loadAvailableSlots(selectedCounselor.id, selectedDate);
+                            }
+                          }
+                        }}
+                      />
+                    )}
                   </View>
 
                   <View style={styles.inputContainer}>
-                    <Text style={styles.inputLabel}>Preferred Time</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="HH:MM (24-hour format)"
-                      value={appointmentTime}
-                      onChangeText={setAppointmentTime}
-                    />
+                    <Text style={styles.inputLabel}>Available Time Slots (9 AM - 5 PM)</Text>
+                    <Text style={styles.inputHelper}>Each appointment is 1 hour long</Text>
+                    {loadingSlotsDate ? (
+                      <View style={styles.slotsLoadingContainer}>
+                        <ActivityIndicator size="small" color="#667eea" />
+                        <Text style={styles.slotsLoadingText}>Loading available times...</Text>
+                      </View>
+                    ) : availableSlots.length > 0 ? (
+                      <ScrollView 
+                        horizontal 
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.timeSlotsList}
+                      >
+                        {availableSlots.map((slot) => (
+                          <TouchableOpacity
+                            key={slot.hour}
+                            style={[
+                              styles.timeSlot,
+                              !slot.available && styles.timeSlotUnavailable,
+                              selectedTimeSlot?.hour === slot.hour && styles.timeSlotSelected
+                            ]}
+                            onPress={() => {
+                              if (slot.available) {
+                                setSelectedTimeSlot(slot);
+                              }
+                            }}
+                            disabled={!slot.available}
+                          >
+                            <Text style={[
+                              styles.timeSlotText,
+                              !slot.available && styles.timeSlotTextUnavailable,
+                              selectedTimeSlot?.hour === slot.hour && styles.timeSlotTextSelected
+                            ]}>
+                              {slot.time}
+                            </Text>
+                            {!slot.available && (
+                              <Text style={styles.timeSlotUnavailableLabel}>Booked</Text>
+                            )}
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    ) : (
+                      <View style={styles.noSlotsContainer}>
+                        <Text style={styles.noSlotsText}>
+                          {selectedCounselor ? 'No appointments available for this date' : 'Select a date to see available times'}
+                        </Text>
+                      </View>
+                    )}
                   </View>
 
                   <TouchableOpacity
@@ -559,6 +700,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFF',
   },
+  profileButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 12,
+    borderRadius: 50,
+  },
   logoutButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     padding: 12,
@@ -639,6 +785,14 @@ const styles = StyleSheet.create({
   },
   trustedFriendsButton: {
     backgroundColor: '#2196F3',
+  },
+  chatbotButton: {
+    backgroundColor: '#9C27B0',
+  },
+  placeholderButton: {
+    backgroundColor: 'transparent',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   actionButtonIcon: {
     width: 60,
@@ -962,6 +1116,95 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFF',
     marginBottom: 8,
+    textAlign: 'center',
+  },
+  // New styles for improved appointment booking
+  datePickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#DDD',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFF',
+  },
+  datePickerText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  inputHelper: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 12,
+    fontStyle: 'italic',
+  },
+  slotsLoadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+  },
+  slotsLoadingText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#666',
+  },
+  timeSlotsList: {
+    paddingVertical: 8,
+  },
+  timeSlot: {
+    backgroundColor: '#F8F9FA',
+    borderWidth: 1,
+    borderColor: '#E9ECEF',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginRight: 10,
+    minWidth: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeSlotSelected: {
+    backgroundColor: '#667eea',
+    borderColor: '#667eea',
+  },
+  timeSlotUnavailable: {
+    backgroundColor: '#F5F5F5',
+    borderColor: '#E0E0E0',
+    opacity: 0.6,
+  },
+  timeSlotText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#333',
+  },
+  timeSlotTextSelected: {
+    color: '#FFF',
+    fontWeight: '600',
+  },
+  timeSlotTextUnavailable: {
+    color: '#999',
+  },
+  timeSlotUnavailableLabel: {
+    fontSize: 10,
+    color: '#999',
+    marginTop: 2,
+  },
+  noSlotsContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8F9FA',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E9ECEF',
+  },
+  noSlotsText: {
+    fontSize: 14,
+    color: '#666',
     textAlign: 'center',
   },
 });

@@ -119,6 +119,12 @@ export default function CounselorDashboard({ navigation }) {
               >
                 <Ionicons name="analytics-outline" size={20} color="#FFF" />
               </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.profileButton} 
+                onPress={() => navigation.navigate('ProfileScreen')}
+              >
+                <Ionicons name="person-outline" size={24} color="#FFF" />
+              </TouchableOpacity>
               <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
                 <Ionicons name="log-out-outline" size={24} color="#FFF" />
               </TouchableOpacity>
@@ -221,6 +227,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   moodInsightsButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    padding: 12,
+    borderRadius: 50,
+  },
+  profileButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     padding: 12,
     borderRadius: 50,

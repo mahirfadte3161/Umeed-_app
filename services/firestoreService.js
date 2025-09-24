@@ -10,7 +10,8 @@ import {
   getDocs,
   updateDoc,
   serverTimestamp,
-  onSnapshot
+  onSnapshot,
+  runTransaction
 } from 'firebase/firestore';
 import { firestore } from '../firebase';
 
@@ -758,3 +759,102 @@ export const markNotificationAsRead = async (notificationId) => {
     return { success: false, error: error.message };
   }
 };
+
+// Appointment Time Slots Functions (simple, index-free using availability doc)
+export const getAvailableTimeSlotsSimple = async (counselorId, dateString) => {
+  try {
+    const workStartHour = 9;
+    const workEndHour = 17; // exclusive end
+
+    // Read single availability doc for the counselor and date
+    const availDocId = `${counselorId}_${dateString}`;
+    const ref = doc(firestore, 'availability', availDocId);
+    const snap = await getDoc(ref);
+    const bookedHours = snap.exists() ? (snap.data().bookedHours || []) : [];
+
+    const allTimeSlots = [];
+    for (let hour = workStartHour; hour < workEndHour; hour++) {
+      const isBooked = bookedHours.includes(hour);
+      allTimeSlots.push({
+        hour,
+        time: new Date(0, 0, 0, hour).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        available: !isBooked,
+      });
+    }
+
+    return { success: true, data: allTimeSlots };
+  } catch (error) {
+    console.error('Error getting available time slots (simple):', error);
+    return { success: false, error: error.message };
+  }
+};
+
+
+// Create appointment while atomically reserving the slot in availability doc
+export const createAppointmentWithAvailability = async (appointmentData) => {
+  try {
+    const appointmentDate = appointmentData.appointmentDate instanceof Date
+      ? appointmentData.appointmentDate
+      : new Date(appointmentData.appointmentDate);
+
+    const hour = appointmentDate.getHours();
+    const workStartHour = 9;
+    const workEndHour = 17;
+    if (hour < workStartHour || hour >= workEndHour) {
+      return {
+        success: false,
+        error: 'Appointments are only available between 9 AM and 5 PM',
+      };
+    }
+
+    const dateString = appointmentDate.toISOString().split('T')[0];
+    const availDocId = `${appointmentData.counselorId}_${dateString}`;
+    const availRef = doc(firestore, 'availability', availDocId);
+
+    // Prepare a new appointment document ref (random ID)
+    const apptRef = doc(collection(firestore, 'appointments'));
+
+    await runTransaction(firestore, async (tx) => {
+      // Read availability
+      const availSnap = await tx.get(availRef);
+      const bookedHours = availSnap.exists() ? (availSnap.data().bookedHours || []) : [];
+
+      if (bookedHours.includes(hour)) {
+        throw new Error('This time slot is already booked.');
+      }
+
+      // Reserve the hour
+      const updatedBooked = [...bookedHours, hour];
+
+      // Write/update availability doc
+      tx.set(
+        availRef,
+        {
+          counselorId: appointmentData.counselorId,
+          dateString,
+          bookedHours: updatedBooked,
+          updatedAt: serverTimestamp(),
+          createdAt: availSnap.exists() ? availSnap.data().createdAt || serverTimestamp() : serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      // Create the appointment
+      tx.set(apptRef, {
+        ...appointmentData,
+        appointmentDate,
+        appointmentDateString: dateString,
+        appointmentHour: hour,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    return { success: true, id: apptRef.id };
+  } catch (error) {
+    console.error('Error creating appointment with availability:', error);
+    return { success: false, error: error.message };
+  }
+};
+
